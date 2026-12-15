@@ -1,0 +1,199 @@
+{
+  "loading": "Preparing your conversation...",
+  "header": {
+    "fallback_title": "Live Chat",
+    "default_assistant": "Mimin Assistant",
+    "default_assistant_description": "24/7 Virtual Assistant",
+    "ready": "Here to help",
+    "session_ended": "Session ended",
+    "close": "Close chat"
+  },
+  "day": {
+    "today": "Today",
+    "yesterday": "Yesterday"
+  },
+  "empty": {
+    "title": "Start a conversation",
+    "description": "Type your question below and our team will reply right here."
+  },
+  "session_ended": {
+    "title": "This session has ended",
+    "description": "Send a new message to start another conversation."
+  },
+  "bubble": {
+    "you": "You",
+    "bot": "Bot",
+    "attachment": "Attachment",
+    "send_failed": "Message failed to send",
+    "retry": "Send again",
+    "cancel_upload": "Cancel upload",
+    "reply": "Reply to message",
+    "typing": "Typing",
+    "uploading": "Uploading",
+    "failed": "Failed to send",
+    "pending": "Pending",
+    "sent": "Sent"
+  },
+  "composer": {
+    "placeholder": "Type your question...",
+    "waiting_option": "Please choose one of the options above",
+    "processing_file": "Processing files...",
+    "replying_to": "Replying to {sender}",
+    "footer_default": "How can I help you?",
+    "powered_by": "Powered by Mimin",
+    "max_files": "Maximum {count} files at a time",
+    "file_too_large": "File \"{name}\" exceeds the 25 MB limit",
+    "process_failed": "Failed to process files",
+    "settings": {
+      "title": "Form Settings",
+      "close": "Close",
+      "enter": "Enter to send",
+      "enter_description": "Press Enter to send message (Shift+Enter for new line)",
+      "ctrl_enter": "Ctrl + Enter to send",
+      "ctrl_enter_description": "Press Ctrl+Enter to send message (Enter for new line)"
+    },
+    "emoji": {
+      "recent": "Recent",
+      "people": "Smileys & People",
+      "nature": "Animals & Nature",
+      "food": "Food & Drink",
+      "activity": "Activities",
+      "travel": "Travel & Places",
+      "objects": "Objects",
+      "symbols": "Symbols",
+      "flags": "Flags",
+      "no_recent": "No recent emojis",
+      "none_found": "No emojis found"
+    },
+    "remove_file": "Remove file"
+  },
+  "greeting": {
+    "default_title": "Hello! 👋",
+    "default_description": "How can we help you?",
+    "start": "Start Chatting"
+  },
+  "call": {
+    "default_title": "AI Voice Assistant",
+    "default_description": "Ready to assist you via voice. Click the button below to start a call.",
+    "tap": "Tap To Initiate Call",
+    "offline": "You Are Offline",
+    "logout": "Logout",
+    "title_call": "Start voice call"
+  },
+  "not_found": {
+    "title": "Chat room not found",
+    "description": "This link is no longer valid, or the chat service is not active yet. Try opening it again from the website that hosts it.",
+    "owner_title": "Are you the site owner?",
+    "owner_description": "Make sure the Website ID in the widget configuration is filled in, then copy the link again from the Omnichannel configuration menu."
+  },
+  "error": {
+    "title": "Chat cannot be opened",
+    "description": "The connection to the chat service was lost. Check your internet connection, then try again.",
+    "retry": "Try again"
+  },
+  "language": {
+    "label": "Language"
+  },
+  "session_expired": "Your session has expired. Please sign in again.",
+  "send_error": "Sorry, your message hasn't been sent yet. Please send it again, okay?",
+  "page_title": {
+    "chatbot": "Chat",
+    "voice": "Voice Assistant"
+  },
+  "auth": {
+    "explore": "Explore {name}",
+    "intro": "Sign in and start chatting with your smart AI assistant ready to help anytime, day or night!",
+    "sign_in": "Sign In",
+    "create_account": "Create Account",
+    "sign_in_description": "Fill your information below to sign in to your account",
+    "phone": "Phone Number",
+    "phone_placeholder": "Type phone number... (e.g. 08123456789)",
+    "password": "Password",
+    "password_placeholder": "Type password...",
+    "show_password": "Show password",
+    "hide_password": "Hide password",
+    "phone_required": "Phone number is required",
+    "phone_invalid": "Please enter a valid phone number",
+    "password_required": "Password is required",
+    "password_short": "Password must be at least 6 characters long",
+    "login_failed": "Login failed. Please try again.",
+    "unexpected": "An unexpected error occurred",
+    "signing_in": "Signing In...",
+    "no_account": "Don't have an account?",
+    "create_link": "Create an account"
+  },
+  "register": {
+    "title": "Create Account",
+    "description": "Fill your information below to create your account",
+    "loading": "Loading registration form...",
+    "load_failed": "Failed to load registration fields",
+    "failed": "Registration failed",
+    "required_tab": "Required ({count})",
+    "optional_tab": "Optional ({count})",
+    "yes": "Yes",
+    "no": "No",
+    "enter": "Enter {field}",
+    "min_password": "Min 6 characters",
+    "confirm_password": "Confirm Password",
+    "confirm_placeholder": "Confirm your password",
+    "confirm_required": "Confirm password is required",
+    "mismatch": "Passwords do not match",
+    "agree": "By creating an account, you agree to our",
+    "terms": "Terms of Service",
+    "terms_required": "You must accept the terms and conditions",
+    "creating": "Creating Account...",
+    "have_account": "Already have an account?",
+    "sign_in": "Sign in",
+    "field_required": "{field} is required",
+    "field_email": "Invalid email address",
+    "field_number": "{field} must be a number",
+    "field_date": "Invalid date",
+    "field_object": "{field} must be valid JSON",
+    "field_phone": "Invalid phone number"
+  },
+  "launcher": {
+    "default_label": "Ask Mimin",
+    "in_call": "In Call"
+  },
+  "media": {
+    "open": "Open",
+    "file": "File",
+    "image": "Image",
+    "close": "Close",
+    "play": "Play",
+    "pause": "Pause",
+    "download": "Download",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "fullscreen": "Fullscreen",
+    "load_failed": "Failed to load media"
+  },
+  "config_error": {
+    "title": "Widget configuration error",
+    "hint": "Check the browser console for details."
+  },
+  "composer_extra": {
+    "send": "Send",
+    "stop": "Stop",
+    "attach": "Attach file",
+    "emoji": "Emoji",
+    "bold": "Bold",
+    "italic": "Italic",
+    "code": "Code"
+  },
+  "call_screen": {
+    "connecting": "Connecting...",
+    "listening": "Listening...",
+    "processing": "Processing...",
+    "speaking": "Speaking...",
+    "mute": "Mute",
+    "unmute": "Unmute",
+    "end": "End call",
+    "close": "Close",
+    "download_recording": "Download recording",
+    "idle": "Ready",
+    "call_failed": "Call failed",
+    "connect_failed": "Could not connect. Close this and try again.",
+    "start_failed": "Could not start the call. Close this and try again."
+  }
+}

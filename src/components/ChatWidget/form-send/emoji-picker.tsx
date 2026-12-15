@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { cn } from "../../../utils";
+import { useT } from "../../../i18n";
 
 const EMOJI_DATA: Record<string, string[]> = {
   recent: [] as string[],
@@ -135,15 +136,15 @@ const EMOJI_DATA: Record<string, string[]> = {
 };
 
 const CATEGORIES = [
-  { id: "recent", label: "🕐", name: "Recent" },
-  { id: "people", label: "😊", name: "Smileys & People" },
-  { id: "nature", label: "🐶", name: "Animals & Nature" },
-  { id: "food", label: "🍔", name: "Food & Drink" },
-  { id: "activity", label: "⚽", name: "Activities" },
-  { id: "travel", label: "✈️", name: "Travel & Places" },
-  { id: "objects", label: "💡", name: "Objects" },
-  { id: "symbols", label: "❤️", name: "Symbols" },
-  { id: "flags", label: "🏳️", name: "Flags" },
+  { id: "recent", label: "🕐" },
+  { id: "people", label: "😊" },
+  { id: "nature", label: "🐶" },
+  { id: "food", label: "🍔" },
+  { id: "activity", label: "⚽" },
+  { id: "travel", label: "✈️" },
+  { id: "objects", label: "💡" },
+  { id: "symbols", label: "❤️" },
+  { id: "flags", label: "🏳️" },
 ];
 
 const RECENT_STORAGE_KEY = "mimin-recent-emojis";
@@ -159,6 +160,7 @@ export default function EmojiPicker({
   onClose,
   onEmojiSelect,
 }: EmojiPickerProps) {
+  const t = useT();
   const [selectedCategory, setSelectedCategory] = useState<string>("people");
   const [recentEmojis, setRecentEmojis] = useState<string[]>([]);
 
@@ -216,7 +218,7 @@ export default function EmojiPicker({
                 "mimin:bg-gray-100 mimin:ring-1 mimin:ring-gray-300"
             )}
             onClick={() => setSelectedCategory(cat.id)}
-            title={cat.name}
+            title={t(`composer.emoji.${cat.id}`)}
           >
             {cat.label}
           </button>
@@ -227,8 +229,8 @@ export default function EmojiPicker({
         {currentEmojis.length === 0 ? (
           <p className="mimin:text-xs mimin:text-center mimin:text-gray-500 mimin:py-6">
             {selectedCategory === "recent"
-              ? "No recent emojis"
-              : "No emojis found"}
+              ? t("composer.emoji.no_recent")
+              : t("composer.emoji.none_found")}
           </p>
         ) : (
           <div className="mimin:grid mimin:grid-cols-8 mimin:gap-0.5">

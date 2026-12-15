@@ -123,8 +123,11 @@ interface ToolAuthentication {
 export const executeToolCall = async (
   tools: RealtimeTool[],
   toolName: string,
-  toolArgs: Record<string, unknown>
+  toolArgs: Record<string, unknown>,
+  { timeoutMs = 60_000 }: { timeoutMs?: number } = {}
 ): Promise<unknown> => {
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), timeoutMs);
   try {
     const toolConfig = tools.find((t) => t.name === toolName);
     if (!toolConfig) return { error: "Tool configuration not found", tool_name: toolName };
@@ -206,6 +209,7 @@ export const executeToolCall = async (
     const response = await fetch(fullUrl, {
       method,
       headers: requestHeaders,
+      signal: abort.signal,
       body: method !== "GET" && Object.keys(bodyData).length > 0 ? JSON.stringify(bodyData) : undefined,
     });
 
@@ -213,8 +217,26 @@ export const executeToolCall = async (
       throw new Error(`Tool request failed: ${response.statusText}`);
     }
 
-    return await response.json();
+    // Tool milik tenant boleh membalas tanpa isi atau dengan teks biasa
+    const text = response.status === 204 || response.status === 205 ? "" : await response.text();
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { message: text };
+    }
   } catch (error) {
     return { error: "Tool execution failed", details: String(error) };
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+/** Argumen dari model bisa JSON rusak; panggilan tool tetap harus dibalas. */
+export const parseToolArguments = (raw?: string): Record<string, unknown> => {
+  try {
+    const parsed: unknown = JSON.parse(raw || "{}");
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+  } catch {
+    return {};
   }
 };

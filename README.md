@@ -201,11 +201,22 @@ mapping dashboard `chatbot-ui/[username]`): `widget_color`, `widget_title_color`
 
 Aturan main:
 
-- **Hasil remote selalu menang** atas inline `theme` di script (override penuh, tanpa deep-merge).
+- **Hasil remote menang** atas inline `theme` di script, kecuali `theme.chatWindow.width`/`height` yang tetap dipakai.
 - `credentials.websiteId` bukan kunci theme — hanya dipakai runtime chat (socket room/history). Kunci api-credential adalah `channel` website milik agent (`data_id[0]`), fallback `data_id`/`_id` agent.
 - Agent tanpa `data_id`/credential valid → tetap jalan dengan theme dari `configurationTheme` (`account/get-widget`), sama seperti chatbot-ui; baru kartu error bila keduanya kosong.
 - voice-ai: `credentials.voiceAgentId` → fallback `widget_voice_ai_agent_id` dari credential; `voiceName` hanya dimuat saat `enable_voice === true`.
-- Field template yang **belum** dipetakan (belum ada UI-nya di widget): `pre_chat_form`, `widget_session_ended_*`, `widget_initial_message_script/url`, `widget_history_limit_minutes`, `enable_sound_notification_*`, `border_radius_size`, `hide_widget_title`, varian bahasa Indonesia (`*_id`).
+- Field template yang tidak dipakai widget: `pre_chat_form`, `widget_initial_message_script/url`, `widget_history_limit_minutes`, `hide_widget_title`.
+
+## Perubahan 1.1.0
+
+Skrip embed lama tetap berlaku; `Chatbot.init` tidak berubah.
+
+- **Sumber tema**, berurutan: kredensial website (`websiteId`) → api-credential milik agent → pengaturan akun (`account/get-widget`). Login yang diwajibkan pengaturan agent tidak dimatikan oleh kredensial website.
+- **Dua bahasa (EN/ID)** dengan tombol pengalih; bawaan English, pilihan pengunjung disimpan di `localStorage` (`mimin-locale`). Teks tenant versi Indonesia diambil dari field `*_id`.
+- **Tampilan**: empat gaya greeting, radius sudut mengikuti pengaturan, header/footer berwarna `chrome`, pemisah hari, pengelompokan pesan, pemutar audio/video.
+- **ElevenLabs** (hanya `widgetType: "voice-ai"`): dipakai bila ada nama agent mengandung "elevenlabs" pada `GET /v1/setting/get/{username}`. SDK-nya membuat bundle jauh lebih besar.
+- **Identitas pengunjung anonim** kini id per browser, bukan IP publik. Riwayat percakapan anonim lama tidak terbawa.
+- **CSS** dimuat dari versi paket yang sama (bukan `@latest`) dan reset dasarnya tidak lagi mengenai elemen situs Anda.
 
 ## Breaking Changes (refactor widgetType)
 

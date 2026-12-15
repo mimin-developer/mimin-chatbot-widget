@@ -9,7 +9,10 @@ import {
 } from "./animate";
 import { GeminiAgentVoiceLayout } from "./gemini-agent-voice";
 import { OpenAiAgentVoiceLayout } from "./openai-agent-voice";
+import { ElevenLabsAgentVoiceLayout } from "./elevenlabs-agent-voice";
 import { useConfigStore } from "../../hooks/config-store";
+import { translate, useLocaleStore, useT } from "../../i18n";
+import { useHeaderText } from "../../hooks/use-tenant-text";
 import { createRealtimeSession } from "../../services";
 import { getApiErrorMessage } from "../../utils";
 import type { RealtimeSession } from "../../types";
@@ -33,9 +36,13 @@ export const AgentVoiceLayout: React.FC<AgentVoiceProps> = ({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const { config } = useConfigStore();
+  // ElevenLabs punya endpoint token sendiri, tidak memakai sesi realtime
+  const isElevenLabs = config?.data?.voice_provider === "elevenlabs";
+  const t = useT();
+  const header = useHeaderText();
 
   useEffect(() => {
-    if (!isVisible) return;
+    if (!isVisible || isElevenLabs) return;
 
     let cancelled = false;
 
@@ -50,10 +57,7 @@ export const AgentVoiceLayout: React.FC<AgentVoiceProps> = ({
       } catch (error) {
         if (!cancelled) {
           setErrorMessage(
-            getApiErrorMessage(
-              error,
-              "Gagal memulai panggilan. Silakan tutup dan coba lagi."
-            )
+            getApiErrorMessage(error, translate(useLocaleStore.getState().locale, "call_screen.start_failed"))
           );
         }
       }
@@ -65,9 +69,13 @@ export const AgentVoiceLayout: React.FC<AgentVoiceProps> = ({
       setSession(null);
       setErrorMessage(null);
     };
-  }, [isVisible, phone, chatbotAgentId, config?.credentials?.username]);
+  }, [isVisible, isElevenLabs, phone, chatbotAgentId, config?.credentials?.username]);
 
   if (!isVisible) return null;
+
+  if (isElevenLabs) {
+    return <ElevenLabsAgentVoiceLayout onToggleCallWindow={onToggleCallWindow} phone={phone} />;
+  }
 
   if (!session) {
     return (
@@ -82,12 +90,12 @@ export const AgentVoiceLayout: React.FC<AgentVoiceProps> = ({
         <div className="mimin:h-full mimin:px-6 mimin:py-10 mimin:overflow-y-auto">
           <div className="mimin:flex mimin:flex-col mimin:items-center mimin:justify-center">
             <motion.h4
-              className="mimin:text-[#0096a2] mimin:text-xl mimin:font-bold mimin:mb-6"
+              className="mimin:text-[#0096a2] mimin:text-xl mimin:font-bold mimin:mb-6 mimin:uppercase"
               variants={blinkingTextVariants}
               initial="initial"
               animate="animate"
             >
-              {errorMessage ? "CALL FAILED" : "CONNECTING..."}
+              {errorMessage ? t("call_screen.call_failed") : t("call_screen.connecting")}
             </motion.h4>
 
             <div className="mimin:relative">
@@ -120,7 +128,7 @@ export const AgentVoiceLayout: React.FC<AgentVoiceProps> = ({
               // @ts-ignore
               variants={childVariants}
             >
-              {config?.theme?.chatWindow?.header?.title || "MIMIN AI"}
+              {header.title || t("header.fallback_title")}
             </motion.p>
 
             <motion.div
@@ -137,7 +145,7 @@ export const AgentVoiceLayout: React.FC<AgentVoiceProps> = ({
             >
               <motion.button
                 type="button"
-                aria-label="End call"
+                aria-label={t("call_screen.end")}
                 className="mimin:rounded-full mimin:w-[60px] mimin:h-[60px] mimin:p-4 mimin:aspect-square mimin:flex mimin:items-center mimin:justify-center mimin:cursor-pointer mimin:bg-gradient-to-br mimin:from-[#0096a2]/30 mimin:to-[#f26075]/30"
                 // @ts-ignore
                 variants={hangUpButtonVariants}

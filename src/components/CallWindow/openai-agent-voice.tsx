@@ -11,10 +11,14 @@ import {
 } from "./animate";
 import { OpenAIAudioVisualizer } from "./openai-audio-visualizer";
 import { useConfigStore } from "../../hooks/config-store";
-import { API, getClientInfo } from "../../services";
+import { useT } from "../../i18n";
+import { useHeaderText } from "../../hooks/use-tenant-text";
+import { API } from "../../services";
+import { resolveVisitorId } from "../../utils/visitor-id";
 import {
   blobToBase64,
   executeToolCall,
+  parseToolArguments,
   formatAudioCurrentTime,
   getApiErrorMessage,
 } from "../../utils";
@@ -71,6 +75,8 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
   );
 
   const { config } = useConfigStore();
+  const t = useT();
+  const header = useHeaderText();
   const apiKey = config?.credentials?.apiKey || "";
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -127,22 +133,18 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
       mediaRecorderRef.current.start();
       setIsRecording(true);
 
-      const { isError, ip } = await getClientInfo();
-
-      if (!isError) {
-        const response = await API("axios", "customer")(
-          `/v1/call-session/create-draft/${config?.credentials?.username}`,
-          {
-            method: "POST",
-            data: {
-              phone_number: phone || ip,
-              ...(chatbotAgentId && { chatbot_agent: chatbotAgentId }),
-            },
-            headers: { "x-api-key": apiKey },
-          }
-        );
-        if (response.data?.session_id?._id) setSessionId(response.data.session_id._id);
-      }
+      const response = await API("axios", "customer")(
+        `/v1/call-session/create-draft/${config?.credentials?.username}`,
+        {
+          method: "POST",
+          data: {
+            phone_number: phone || resolveVisitorId(),
+            ...(chatbotAgentId && { chatbot_agent: chatbotAgentId }),
+          },
+          headers: { "x-api-key": apiKey },
+        }
+      );
+      if (response.data?.session_id?._id) setSessionId(response.data.session_id._id);
     } catch (error) {
       console.error("Error starting recording:", error);
     }
@@ -279,7 +281,7 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
                 setAiStatus("processing");
                 try {
                   const toolName: string = message.name;
-                  const toolArgs = JSON.parse(message.arguments || "{}");
+                  const toolArgs = parseToolArguments(message.arguments);
                   const toolResult = await executeToolCall(
                     toolsRef.current || [],
                     toolName,
@@ -326,8 +328,12 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
           });
 
           mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          // Panel ditutup selagi izin mikrofon menunggu: cleanup sudah lewat, matikan di sini
+          if (!active) {
+            mediaStream.getTracks().forEach((track) => track.stop());
+            return;
+          }
           userMediaRef.current = userMediaRef.current || mediaStream;
-          if (!active) return;
 
           mediaStream
             .getTracks()
@@ -445,12 +451,12 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
         <div className="mimin:flex mimin:flex-col mimin:items-center mimin:justify-center">
           {/* Header dengan animasi berkedip */}
           <motion.h4
-            className="mimin:text-[#0096a2] mimin:text-xl mimin:font-bold mimin:mb-6"
+            className="mimin:text-[#0096a2] mimin:text-xl mimin:font-bold mimin:mb-6 mimin:uppercase"
             variants={blinkingTextVariants}
             initial="initial"
             animate="animate"
           >
-            {callFailed ? "CALL FAILED" : isConnecting ? "CONNECTING..." : "IN CALL"}
+            {callFailed ? t("call_screen.call_failed") : isConnecting ? t("call_screen.connecting") : t("launcher.in_call")}
           </motion.h4>
 
           {/* Lingkaran audio dengan animasi berlapis */}
@@ -498,7 +504,7 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
             </div>
             {!!aiMediaStream && (
               <div className="mimin:absolute mimin:text-white mimin:text-xs mimin:capitalize mimin:tracking-wide mimin:bottom-[25%] mimin:left-[50%] mimin:-translate-x-[50%] mimin:mt-4 mimin:animate-pulse">
-                {aiStatus}
+                {t(`call_screen.${aiStatus}`)}
               </div>
             )}
           </div>
@@ -509,7 +515,7 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
               // @ts-ignore
               variants={childVariants}
             >
-              {callError || "Gagal terhubung. Silakan tutup dan coba lagi."}
+              {callError || t("call_screen.connect_failed")}
             </motion.p>
           )}
 
@@ -519,7 +525,7 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
             // @ts-ignore
             variants={childVariants}
           >
-            MIMIN AI
+            {header.title || t("header.fallback_title")}
           </motion.p>
 
           {/* Timer dengan animasi counter */}
@@ -563,7 +569,7 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
           >
             <motion.button
               type="button"
-              aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
+              aria-label={isMuted ? t("call_screen.unmute") : t("call_screen.mute")}
               className={`mimin:rounded-full mimin:w-[60px] mimin:h-[60px] mimin:p-4 mimin:flex mimin:items-center mimin:justify-center mimin:transition-colors ${
                 isMuted
                   ? "mimin:bg-[#f26075] mimin:text-white"
@@ -584,7 +590,7 @@ export const OpenAiAgentVoiceLayout: React.FC<OpenAiAgentVoiceProps> = ({
 
             <motion.button
               type="button"
-              aria-label="End call"
+              aria-label={t("call_screen.end")}
               className={`mimin:rounded-full mimin:w-[60px] mimin:h-[60px] mimin:p-4 mimin:aspect-square mimin:flex mimin:items-center mimin:justify-center mimin:transition-opacity ${
                 isConnecting
                   ? "mimin:bg-gradient-to-br mimin:from-[#0096a2]/10 mimin:to-[#f26075]/10 mimin:cursor-not-allowed mimin:opacity-50"

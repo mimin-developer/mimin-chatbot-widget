@@ -1,13 +1,17 @@
+import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // import tailwindcss from '@tailwindcss/vite'
 
 import tailwindcss from '@tailwindcss/vite'
 
+const version = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")).version;
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   define: {
+    __WIDGET_VERSION__: JSON.stringify(version),
     "process.env.NODE_ENV": JSON.stringify("production"),
     "process.env": "{}", // Untuk mencegah error process.env lain
     process: "{}", // Untuk mencegah error process

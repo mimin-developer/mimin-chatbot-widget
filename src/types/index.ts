@@ -14,7 +14,9 @@ export interface ChatWindowConfig {
     backgroundColor?: string;
     color?: string;
     title?: string;
+    titleId?: string;
     description?: string;
+    descriptionId?: string;
     avatarSrc?: string;
     closeColorButton?: string;
     voiceAIColorButton?: string;
@@ -22,6 +24,22 @@ export interface ChatWindowConfig {
   };
   body?: {
     backgroundColor?: string;
+    textSecondary?: string;
+  };
+  /** Latar header & strip footer. */
+  chrome?: {
+    backgroundColor?: string;
+  };
+  borderRadius?: string;
+  sound?: {
+    agent: boolean;
+    bot: boolean;
+  };
+  sessionEnded?: {
+    title?: string;
+    titleId?: string;
+    description?: string;
+    descriptionId?: string;
   };
   icon?: {
     phoneColor?: string;
@@ -46,11 +64,15 @@ export interface ChatWindowConfig {
     placeholder?: string;
     sendButtonColor?: string;
     footerText?: string;
+    footerTextId?: string;
     footerTextColor?: string;
   };
   greating?: {
     title?: string;
+    titleId?: string;
     description?: string;
+    descriptionId?: string;
+    layout?: string;
     avatar?: string;
     color?: string;
   };

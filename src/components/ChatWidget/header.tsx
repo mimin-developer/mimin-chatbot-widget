@@ -1,123 +1,99 @@
 import React from "react";
-import { X, LogOut, Bot } from "lucide-react";
-import { useConfigStore } from "../../hooks/config-store";
+import { LogOut } from "lucide-react";
 import { MdPhone } from "react-icons/md";
+import { useConfigStore } from "../../hooks/config-store";
+import { useHeaderText } from "../../hooks/use-tenant-text";
+import { useOnline } from "../../hooks/use-online";
+import { useT } from "../../i18n";
+import { LanguageSwitcher } from "./language-switcher";
 
 interface ChatHeaderProps {
   onToggleCallWindow?: () => void;
-  onToggleChatWindow?: () => void;
   onLogout?: () => void;
+  sessionActive?: boolean;
 }
+
+const FALLBACK_AVATAR = "https://res.cloudinary.com/dctqloe37/image/upload/v1752147771/agent_ohofti.jpg";
+
+const ACTION_CLASS =
+  "mimin:flex mimin:h-8 mimin:w-8 mimin:items-center mimin:justify-center mimin:rounded-full mimin:cursor-pointer mimin:transition-colors mimin:hover:bg-black/10 mimin:focus-visible:outline-2 mimin:focus-visible:outline-current mimin:disabled:opacity-50 mimin:disabled:cursor-not-allowed";
 
 export const ChatHeader: React.FC<ChatHeaderProps> = ({
   onToggleCallWindow,
-  onToggleChatWindow,
   onLogout,
+  sessionActive = true,
 }) => {
+  const t = useT();
+  const online = useOnline();
   const { config } = useConfigStore();
+  const { title, description } = useHeaderText();
+
+  const header = config?.theme?.chatWindow?.header;
+  const background = config?.theme?.chatWindow?.chrome?.backgroundColor || header?.backgroundColor || "#0096a2";
+  const foreground = header?.color || "#ffffff";
+  const closeColor = header?.closeColorButton || foreground;
+  const canCall = config?.data?.enable_voice ?? config?.theme?.chatWindow?.isActiveCall;
+
   return (
-    <div
-      className="mimin:flex mimin:items-center mimin:justify-between mimin:gap-2 mimin:px-4 mimin:py-2"
-      style={{
-        backgroundColor:
-          config?.theme?.chatWindow?.header?.backgroundColor || "#0096a2",
-      }}
+    <header
+      className="mimin:relative mimin:z-10 mimin:flex mimin:shrink-0 mimin:items-center mimin:gap-3 mimin:px-3 mimin:py-3"
+      style={{ backgroundColor: background, color: foreground }}
     >
-      <div className="mimin:flex mimin:items-center mimin:gap-3">
-        <div className="mimin:flex mimin:items-center mimin:justify-center mimin:w-9 mimin:h-9 mimin:rounded-full mimin:bg-white">
-          {config?.theme?.chatWindow?.header?.avatarSrc ? (
-            <img
-              src={config.theme.chatWindow.header.avatarSrc}
-              alt=" "
-              className="mimin:w-6 mimin:h-6 mimin:rounded-full"
-            />
-          ) : (
-            <Bot
-              className="mimin:w-5 mimin:h-5"
-              color={
-                config?.theme?.chatWindow?.header?.backgroundColor || "#0096a2"
-              }
-            />
-          )}
-        </div>
-        <div className="mimin:flex-1">
-          <h3
-            className="mimin:text-base mimin:font-bold"
-            style={{
-              color: config?.theme?.chatWindow?.header?.color || "#ffffff",
-            }}
-          >
-            {config?.theme?.chatWindow?.header?.title || "MINA"}
-          </h3>
-          <p
-            className="mimin:text-white mimin:font-light mimin:text-[9px]"
-            style={{
-              color: config?.theme?.chatWindow?.header?.color || "#ffffff",
-            }}
-          >
-            {config?.theme?.chatWindow?.header?.description ||
-              "Ngobrol langsung dengan AI, cepat & mudah."}
-          </p>
-        </div>
+      <div className="mimin:flex mimin:h-10 mimin:w-10 mimin:shrink-0 mimin:items-center mimin:justify-center mimin:overflow-hidden mimin:rounded-full mimin:border mimin:border-white mimin:bg-white">
+        <img
+          src={header?.avatarSrc || FALLBACK_AVATAR}
+          alt=""
+          onError={(e) => {
+            const target = e.currentTarget;
+            target.onerror = null;
+            target.src = FALLBACK_AVATAR;
+          }}
+          className="mimin:h-full mimin:w-full mimin:object-cover"
+        />
       </div>
-      <div className="mimin:flex mimin:items-center mimin:gap-4">
-        {(config?.data?.enable_voice ??
-          config?.theme?.chatWindow?.isActiveCall) &&
-          onToggleCallWindow && (
-            <button
-              style={{
-                color:
-                  config?.theme?.chatWindow?.header?.voiceAIColorButton ||
-                  "#ffffff",
-              }}
-              className="mimin:relative mimin:cursor-pointer mimin:disabled:opacity-50 mimin:disabled:cursor-not-allowed"
-              onClick={onToggleCallWindow}
-            >
-              <MdPhone
-                className="mimin:w-5 mimin:h-5"
-                color={
-                  config?.theme?.chatWindow?.header?.voiceAIColorButton ||
-                  "#ffffff"
-                }
-              />
-              <div className="mimin:absolute mimin:-top-0 mimin:-right-0">
-                <p className="mimin:text-[8px] mimin:font-medium">AI</p>
-              </div>
-            </button>
-          )}
+
+      <div className="mimin:min-w-0 mimin:flex-1">
+        <h3 className="mimin:truncate mimin:text-[15px] mimin:font-semibold mimin:leading-tight">
+          {title || t("header.fallback_title")}
+        </h3>
+        <p
+          className="mimin:mt-0.5 mimin:truncate mimin:text-[12px] mimin:leading-tight"
+          title={sessionActive ? undefined : t("header.session_ended")}
+        >
+          {description || t("header.ready")}
+          {!sessionActive && <span className="mimin:sr-only">{t("header.session_ended")}</span>}
+        </p>
+      </div>
+
+      <div className="mimin:flex mimin:items-center">
+        <LanguageSwitcher color={foreground} />
+
+        {canCall && onToggleCallWindow && (
+          <button
+            type="button"
+            className={ACTION_CLASS}
+            style={{ color: header?.voiceAIColorButton || foreground }}
+            onClick={onToggleCallWindow}
+            disabled={!online}
+            title={online ? t("call.title_call") : t("call.offline")}
+            aria-label={t("call.title_call")}
+          >
+            <MdPhone className="mimin:h-5 mimin:w-5" aria-hidden />
+          </button>
+        )}
         {onLogout && (
           <button
-            className="mimin:cursor-pointer mimin:disabled:opacity-50 mimin:disabled:cursor-not-allowed"
-            style={{
-              color:
-                config?.theme?.chatWindow?.header?.closeColorButton || "#ffffff",
-            }}
-            title="Logout"
+            type="button"
+            className={ACTION_CLASS}
+            style={{ color: closeColor }}
             onClick={onLogout}
+            title={t("call.logout")}
+            aria-label={t("call.logout")}
           >
-            <LogOut
-              className="mimin:w-5 mimin:h-5"
-              color={
-                config?.theme?.chatWindow?.header?.closeColorButton || "#ffffff"
-              }
-            />
-          </button>
-        )}
-        {onToggleChatWindow && (
-          <button
-            className="mimin:cursor-pointer mimin:disabled:opacity-50 mimin:disabled:cursor-not-allowed"
-            style={{
-              color: config?.theme?.chatWindow?.header?.closeColorButton || "#ffffff",
-            }}
-            onClick={onToggleChatWindow}
-          >
-            <X
-              className="mimin:w-5 mimin:h-5"
-              color={config?.theme?.chatWindow?.header?.closeColorButton || "#ffffff"}
-            />
+            <LogOut className="mimin:h-5 mimin:w-5" aria-hidden />
           </button>
         )}
       </div>
-    </div>
+    </header>
   );
 };
