@@ -19,7 +19,9 @@ import {
 } from "./animate";
 import { AudioVisualizer } from "./audio-visualizer";
 import { useConfigStore } from "../../hooks/config-store";
-import { API, createRealtimeSession, getClientInfo } from "../../services";
+import { useT } from "../../i18n";
+import { useHeaderText } from "../../hooks/use-tenant-text";
+import { API, createRealtimeSession } from "../../services";
 import type { RealtimeSession } from "../../types";
 import { blobToBase64, executeToolCall, formatAudioCurrentTime } from "../../utils";
 
@@ -104,6 +106,8 @@ export const GeminiAgentVoiceLayout: React.FC<GeminiAgentVoiceProps> = ({
   const [callFailed, setCallFailed] = useState(false);
 
   const { config } = useConfigStore();
+  const t = useT();
+  const header = useHeaderText();
   const apiKey = config?.credentials?.apiKey || "";
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -189,19 +193,16 @@ export const GeminiAgentVoiceLayout: React.FC<GeminiAgentVoiceProps> = ({
       mediaRecorderRef.current.start();
       setIsRecording(true);
 
-      const { isError } = await getClientInfo();
-      if (!isError) {
-        const response = await API("axios", "customer")({
-          url: `/v1/call-session/create-draft/${config?.credentials?.username}`,
-          method: "POST",
-          headers: { "x-api-key": apiKey },
-          data: {
-            phone_number: phone,
-            ...(chatbotAgentId && { chatbot_agent: chatbotAgentId }),
-          },
-        });
-        if (response.data?.session_id?._id) updateSessionId(response.data.session_id._id);
-      }
+      const response = await API("axios", "customer")({
+        url: `/v1/call-session/create-draft/${config?.credentials?.username}`,
+        method: "POST",
+        headers: { "x-api-key": apiKey },
+        data: {
+          phone_number: phone,
+          ...(chatbotAgentId && { chatbot_agent: chatbotAgentId }),
+        },
+      });
+      if (response.data?.session_id?._id) updateSessionId(response.data.session_id._id);
     } catch (error) {}
   };
 
@@ -530,7 +531,12 @@ export const GeminiAgentVoiceLayout: React.FC<GeminiAgentVoiceProps> = ({
         setAiMediaStream(outputDestinationRef.current.stream);
 
         const micStream = await ensureMicStream();
-        if (cancelled) return;
+        if (cancelled) {
+          // Panel ditutup selagi izin mikrofon menunggu: cleanup sudah lewat, matikan di sini
+          micStream.getTracks().forEach((track) => track.stop());
+          if (userMediaRef.current === micStream) userMediaRef.current = null;
+          return;
+        }
 
         await openSession();
         if (cancelled) return;
@@ -624,17 +630,17 @@ export const GeminiAgentVoiceLayout: React.FC<GeminiAgentVoiceProps> = ({
       <div className="mimin:h-full mimin:p-4 mimin:sm:p-10 mimin:overflow-y-auto">
         <div className="mimin:flex mimin:h-full mimin:flex-col mimin:items-center mimin:justify-center">
           <motion.h4
-            className="mimin:text-[#0096a2] mimin:text-xl mimin:font-bold mimin:mb-6"
+            className="mimin:text-[#0096a2] mimin:text-xl mimin:font-bold mimin:mb-6 mimin:uppercase"
             variants={blinkingTextVariants}
             initial="initial"
             animate="animate"
           >
-            {callFailed ? "CALL FAILED" : isConnecting ? "CONNECTING..." : "IN CALL"}
+            {callFailed ? t("call_screen.call_failed") : isConnecting ? t("call_screen.connecting") : t("launcher.in_call")}
           </motion.h4>
 
           {callFailed && (
             <p className="mimin:text-[#f26075] mimin:text-sm mimin:font-medium mimin:mb-4 mimin:text-center mimin:max-w-xs">
-              Gagal terhubung. Silakan tutup dan coba lagi.
+              {t("call_screen.connect_failed")}
             </p>
           )}
 
@@ -667,7 +673,7 @@ export const GeminiAgentVoiceLayout: React.FC<GeminiAgentVoiceProps> = ({
             </div>
             {!!aiMediaStream && (
               <div className="mimin:absolute mimin:text-white mimin:text-xs mimin:capitalize mimin:tracking-wide mimin:bottom-[25%] mimin:left-[50%] mimin:-translate-x-[50%] mimin:mt-4 mimin:animate-pulse">
-                {aiStatus}
+                {t(`call_screen.${aiStatus}`)}
               </div>
             )}
           </div>
@@ -677,7 +683,7 @@ export const GeminiAgentVoiceLayout: React.FC<GeminiAgentVoiceProps> = ({
             // @ts-ignore
             variants={childVariants}
           >
-            {config?.theme?.chatWindow?.header?.title || "AI Assistant"}
+            {header.title || t("header.fallback_title")}
           </motion.p>
 
           <motion.p
@@ -707,7 +713,7 @@ export const GeminiAgentVoiceLayout: React.FC<GeminiAgentVoiceProps> = ({
           >
             <motion.button
               type="button"
-              aria-label={isMuted ? "Unmute microphone" : "Mute microphone"}
+              aria-label={isMuted ? t("call_screen.unmute") : t("call_screen.mute")}
               className={`mimin:rounded-full mimin:w-[60px] mimin:h-[60px] mimin:p-4 mimin:flex mimin:items-center mimin:justify-center mimin:transition-colors ${
                 isMuted
                   ? "mimin:bg-[#f26075] mimin:text-white"
@@ -728,7 +734,7 @@ export const GeminiAgentVoiceLayout: React.FC<GeminiAgentVoiceProps> = ({
 
             <motion.button
               type="button"
-              aria-label="End call"
+              aria-label={t("call_screen.end")}
               className={`mimin:rounded-full mimin:w-[60px] mimin:h-[60px] mimin:p-4 mimin:aspect-square mimin:flex mimin:items-center mimin:justify-center mimin:transition-opacity ${
                 isConnecting
                   ? "mimin:bg-gradient-to-br mimin:from-[#0096a2]/10 mimin:to-[#f26075]/10 mimin:cursor-not-allowed mimin:opacity-50"

@@ -32,12 +32,43 @@ export interface CredentialTemplateData {
   widget_button_voice_ai_color?: string;
   widget_button_refresh_color?: string;
   widget_button_close_color?: string;
+  widget_chatbot_name_id?: string;
+  widget_chatbot_description_id?: string;
+  widget_greeting_title_id?: string;
+  widget_greeting_description_id?: string;
+  widget_footer_text_id?: string;
+  widget_session_ended_title?: string;
+  widget_session_ended_title_id?: string;
+  widget_session_ended_description?: string;
+  widget_session_ended_description_id?: string;
+  gretting_style_layout?: string;
   chat_bg_color?: string;
+  chat_text_primary?: string;
+  chat_text_secondary?: string;
+  border_radius_size?: string;
+  enable_sound_notification_agent?: boolean;
+  enable_sound_notification_bot?: boolean;
   [key: string]: unknown;
 }
 
-// Canonical mapping mirrored from chat-flow-3 chatbot-ui/[username]/page.tsx
-// (template_data -> ThemeConfig) and the dashboard embed snippet generator.
+// Disamakan dengan halaman publik Mimin. Field yang kosong
+// dibiarkan `undefined` supaya komponen memakai bawaannya sendiri.
+
+/** Tanpa satu pun pilihan yang menyala, form login akan kosong, jadi keduanya ditampilkan. */
+function loginFields(byPhone?: unknown, byPassword?: unknown) {
+  const phone = byPhone === true;
+  const password = byPassword === true;
+  return phone || password
+    ? { loginByPhone: phone, loginByPassword: password }
+    : { loginByPhone: true, loginByPassword: true };
+}
+
+/** Aturan yang sama untuk pendaftaran: akun tanpa nomor dan sandi tidak bisa dipakai masuk. */
+function registerFields(byPhone?: unknown, byPassword?: unknown) {
+  const { loginByPhone, loginByPassword } = loginFields(byPhone, byPassword);
+  return { registerByPhone: loginByPhone, registerByPassword: loginByPassword };
+}
+
 export function mapTemplateDataToTheme(t: CredentialTemplateData): ThemeConfig {
   return {
     button: {
@@ -47,27 +78,36 @@ export function mapTemplateDataToTheme(t: CredentialTemplateData): ThemeConfig {
       tooltip: t.widget_title,
     },
     chatWindow: {
-      isActiveCall: t.widget_enable_voice_ai ?? false,
+      isActiveCall: true,
       enableLogin: t.widget_enable_login ?? false,
       enableRegister: t.widget_enable_register ?? false,
       enableGreating: t.widget_enable_greeting ?? false,
       enableMediaUpload: true,
-      loginByPhone: t.widget_login_by_phone ?? false,
-      loginByPassword: t.widget_login_by_password ?? false,
-      registerByPhone: t.widget_register_by_phone ?? false,
-      registerByPassword: t.widget_register_by_password ?? false,
+      ...loginFields(t.widget_login_by_phone, t.widget_login_by_password),
+      ...registerFields(t.widget_register_by_phone, t.widget_register_by_password),
       header: {
         backgroundColor: t.widget_color,
         color: t.widget_header_icon_color,
         title: t.widget_chatbot_name,
+        titleId: t.widget_chatbot_name_id,
         description: t.widget_chatbot_description,
+        descriptionId: t.widget_chatbot_description_id,
         avatarSrc: t.widget_avatar_chatbot,
         closeColorButton: t.widget_button_close_color,
         voiceAIColorButton: t.widget_button_voice_ai_color,
         refreshColorButton: t.widget_button_refresh_color,
       },
+      // Nama key tidak sama dengan fungsinya: chat_text_primary = latar area chat
       body: {
-        backgroundColor: t.chat_bg_color,
+        backgroundColor: t.chat_text_primary,
+        textSecondary: t.chat_text_secondary,
+      },
+      // chat_bg_color = latar header & strip footer
+      chrome: { backgroundColor: t.chat_bg_color },
+      borderRadius: t.border_radius_size,
+      sound: {
+        agent: t.enable_sound_notification_agent === true,
+        bot: t.enable_sound_notification_bot === true,
       },
       botMessage: {
         backgroundColor: t.widget_chatbot_bubble_color,
@@ -82,17 +122,26 @@ export function mapTemplateDataToTheme(t: CredentialTemplateData): ThemeConfig {
       },
       greating: {
         title: t.widget_greeting_title,
+        titleId: t.widget_greeting_title_id,
         description: t.widget_greeting_description,
+        descriptionId: t.widget_greeting_description_id,
         avatar: t.widget_greeting_avatar,
+        layout: t.gretting_style_layout,
         color: t.widget_color,
       },
       textInput: {
-        placeholder: "Enter your message here...",
         backgroundColor: t.widget_color,
         borderColor: t.widget_title_color,
         sendButtonColor: t.widget_color,
         footerText: t.widget_footer_text,
+        footerTextId: t.widget_footer_text_id,
         footerTextColor: t.widget_footer_text_color,
+      },
+      sessionEnded: {
+        title: t.widget_session_ended_title,
+        titleId: t.widget_session_ended_title_id,
+        description: t.widget_session_ended_description,
+        descriptionId: t.widget_session_ended_description_id,
       },
     },
   };
@@ -127,54 +176,50 @@ export interface AccountWidgetTheme {
   [key: string]: unknown;
 }
 
+/**
+ * Respons `/v1/setting/get` dan `/v1/account/get-widget` memakai sebagian nama key
+ * tanpa prefix `widget_`, jadi nama lama didahulukan lalu disamakan ke `template_data`.
+ */
 export function mapAccountWidgetThemeToTheme(c: AccountWidgetTheme): ThemeConfig {
+  const first = (...keys: string[]) =>
+    keys.map((key) => c[key]).find((value): value is string => typeof value === "string");
+
+  const theme = mapTemplateDataToTheme({
+    ...(c as CredentialTemplateData),
+    widget_header_icon_color: first("header_icon_color", "widget_header_icon_color"),
+    widget_chatbot_description: first("chatbot_description", "widget_chatbot_description"),
+    widget_button_refresh_color: first("button_refresh_color", "widget_button_refresh_color"),
+    widget_button_voice_ai_color: first("button_voice_ai_color", "widget_button_voice_ai_color"),
+    widget_chatbot_bubble_color: first("chatbot_bubble_color", "widget_chatbot_bubble_color"),
+    widget_chatbot_text_color: first("chatbot_text_color", "widget_chatbot_text_color"),
+    widget_human_bubble_color: first("human_bubble_color", "widget_human_bubble_color"),
+    widget_human_text_color: first("human_text_color", "widget_human_text_color"),
+    widget_footer_text: first("footer_text", "widget_footer_text"),
+    widget_footer_text_color: first("footer_text_color", "widget_footer_text_color"),
+  });
+
+  theme.button.tooltip = c.widget_chatbot_name;
+  return theme;
+}
+
+/**
+ * `website_id` boleh menyalakan login, tetapi tidak mematikan login yang diwajibkan
+ * pengaturan agent/akun.
+ */
+export function keepRequiredLogin(websiteTheme: ThemeConfig, accountTheme: ThemeConfig): ThemeConfig {
+  const required = accountTheme.chatWindow;
+  if (!required.enableLogin) return websiteTheme;
+
   return {
-    button: {
-      backgroundColor: c.widget_color,
-      textColor: c.widget_title_color,
-      iconSrc: c.widget_icon,
-      tooltip: c.widget_chatbot_name,
-    },
+    ...websiteTheme,
     chatWindow: {
-      isActiveCall: true,
-      enableLogin: c.widget_enable_login ?? false,
-      enableRegister: c.widget_enable_register ?? false,
-      enableGreating: c.widget_enable_greeting ?? false,
-      enableMediaUpload: true,
-      header: {
-        backgroundColor: c.widget_color,
-        color: c.header_icon_color,
-        title: c.widget_chatbot_name,
-        description: c.chatbot_description,
-        avatarSrc: c.widget_avatar_chatbot,
-        refreshColorButton: c.button_refresh_color,
-        voiceAIColorButton: c.button_voice_ai_color,
-      },
-      body: {},
-      botMessage: {
-        backgroundColor: c.chatbot_bubble_color,
-        borderColor: c.chatbot_text_color,
-        textColor: c.chatbot_text_color,
-        iconUrl: c.widget_icon,
-      },
-      userMessage: {
-        backgroundColor: c.human_bubble_color,
-        borderColor: c.human_text_color,
-        textColor: c.human_text_color,
-      },
-      greating: {
-        title: c.widget_greeting_title,
-        description: c.widget_greeting_description,
-        avatar: c.widget_greeting_avatar,
-        color: c.widget_color,
-      },
-      textInput: {
-        backgroundColor: c.widget_color,
-        borderColor: c.widget_title_color,
-        footerText: c.footer_text,
-        footerTextColor: c.footer_text_color,
-        sendButtonColor: c.widget_color,
-      },
+      ...websiteTheme.chatWindow,
+      enableLogin: true,
+      enableRegister: required.enableRegister,
+      loginByPhone: required.loginByPhone,
+      loginByPassword: required.loginByPassword,
+      registerByPhone: required.registerByPhone,
+      registerByPassword: required.registerByPassword,
     },
   };
 }

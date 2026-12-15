@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { useConfigStore } from "../../hooks/config-store";
+import { useT } from "../../i18n";
 import { API } from "../../services";
 import { isAxiosError } from "axios";
 import { isValid, format } from "date-fns";
@@ -42,6 +43,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
   const [customerFields, setCustomerFields] = useState<CustomerField[]>([]);
   const [activeTab, setActiveTab] = useState<"required" | "optional">("required");
   const { config } = useConfigStore();
+  const t = useT();
 
   // Default kedua flag aktif (perilaku lama) jika tidak diset
   const registerByPhone = config?.theme?.chatWindow?.registerByPhone ?? true;
@@ -99,10 +101,10 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
       switch (field.data_type.toLowerCase()) {
         case "string":
           fieldSchema = z.string();
-          if (field.is_required) fieldSchema = fieldSchema.min(1, `${field.field} is required`);
+          if (field.is_required) fieldSchema = fieldSchema.min(1, t("register.field_required", { field: field.field }));
           break;
         case "number":
-          fieldSchema = z.number().refine((val) => !isNaN(val), { message: `${field.field} must be a number` });
+          fieldSchema = z.number().refine((val) => !isNaN(val), { message: t("register.field_number", { field: field.field }) });
           break;
         case "boolean":
           fieldSchema = z
@@ -123,7 +125,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
           );
           break;
         case "password":
-          fieldSchema = z.string().min(6, "Password must be at least 6 characters");
+          fieldSchema = z.string().min(6, t("auth.password_short"));
           break;
         default:
           fieldSchema = z.any();
@@ -132,11 +134,11 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
       if (field.slug.toLowerCase().includes("phone")) {
         fieldSchema = z.string();
         if (field.is_required) {
-          fieldSchema = fieldSchema.min(1, `${field.field} is required`);
+          fieldSchema = fieldSchema.min(1, t("register.field_required", { field: field.field }));
         }
         fieldSchema = fieldSchema.refine(
           (val: string) => !val || /^\+?[0-9]{6,14}$/.test(val),
-          { message: `${field.field} must be a valid phone number (max 14 digits)` }
+          { message: t("register.field_phone") }
         );
       }
 
@@ -152,22 +154,22 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
       // Fallback: tidak ada field password dari customer-field
       schemaObject["password"] = z
         .string()
-        .min(6, "Password must be at least 6 characters");
+        .min(6, t("auth.password_short"));
     }
 
     if (registerByPassword) {
       schemaObject["confirmPassword"] = z
         .string()
-        .min(1, "Confirm password is required");
+        .min(1, t("register.confirm_required"));
     }
     schemaObject["acceptTerms"] = z.boolean().refine((val) => val === true, {
-      message: "You must accept the terms and conditions",
+      message: t("register.terms_required"),
     });
 
     return z
       .object(schemaObject)
       .refine((data: Record<string, any>) => data.password === data.confirmPassword, {
-        message: "Passwords do not match",
+        message: t("register.mismatch"),
         path: ["confirmPassword"],
       });
   };
@@ -199,7 +201,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
         const data = res.data?.data || [];
         setCustomerFields(data);
       } catch (error) {
-        setErrorMessage("Failed to load registration fields");
+        setErrorMessage(t("register.load_failed"));
       } finally {
         setFetchingFields(false);
       }
@@ -290,9 +292,9 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
       onClickSignin();
     } catch (error) {
       if (isAxiosError(error)) {
-        setErrorMessage(error.response?.data?.message || "Registration failed");
+        setErrorMessage(error.response?.data?.message || t("register.failed"));
       } else {
-        setErrorMessage((error as Error).message || "An unexpected error occurred");
+        setErrorMessage((error as Error).message || t("auth.unexpected"));
       }
     } finally {
       setLoading(false);
@@ -319,8 +321,8 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
                   className="mimin:border mimin:rounded-md mimin:p-2 mimin:focus:outline mimin:focus:outline-1 mimin:bg-white"
                   style={{ borderColor: mainColor, outlineColor: mainColor }}
                 >
-                  <option value="true">Yes</option>
-                  <option value="false">No</option>
+                  <option value="true">{t("register.yes")}</option>
+                  <option value="false">{t("register.no")}</option>
                 </select>
               );
             case "date":
@@ -350,7 +352,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
                   })}
                   type="number"
                   id={field.slug}
-                  placeholder={`Enter ${field.field}`}
+                  placeholder={t("register.enter", { field: field.field })}
                   className="mimin:border mimin:rounded-md mimin:p-2 mimin:focus:outline mimin:focus:outline-1"
                   style={{ borderColor: mainColor, outlineColor: mainColor }}
                 />
@@ -363,7 +365,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
                     type={showPassword ? "text" : "password"}
                     id={field.slug}
                     autoComplete="new-password"
-                    placeholder="Min 6 characters"
+                    placeholder={t("register.min_password")}
                     className="mimin:border mimin:rounded-md mimin:p-2 mimin:w-full mimin:focus:outline mimin:focus:outline-1"
                     style={{ borderColor: mainColor, outlineColor: mainColor }}
                   />
@@ -386,7 +388,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
                   {...register(field.slug)}
                   type={field.slug.toLowerCase().includes("phone") ? "tel" : "text"}
                   id={field.slug}
-                  placeholder={field.slug.includes("phone") ? "e.g. 08123456789" : `Enter ${field.field}`}
+                  placeholder={field.slug.includes("phone") ? "e.g. 08123456789" : t("register.enter", { field: field.field })}
                   className="mimin:border mimin:rounded-md mimin:p-2 mimin:focus:outline mimin:focus:outline-1"
                   style={{ borderColor: mainColor, outlineColor: mainColor }}
                 />
@@ -404,7 +406,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
     return (
       <div className="mimin:flex mimin:flex-col mimin:items-center mimin:justify-center mimin:p-10 mimin:gap-3">
         <LoaderCircle className="mimin:w-8 mimin:h-8 mimin:animate-spin" style={{ color: mainColor }} />
-        <p className="mimin:text-gray-500 mimin:text-sm">Loading registration form...</p>
+        <p className="mimin:text-gray-500 mimin:text-sm">{t("register.loading")}</p>
       </div>
     );
   }
@@ -420,9 +422,9 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
       </div>
       <div className="mimin:mt-10">
         <div className="mimin:space-y-2">
-          <h2 className="mimin:text-base mimin:font-bold">Create Account</h2>
+          <h2 className="mimin:text-base mimin:font-bold">{t("register.title")}</h2>
           <p className="mimin:text-sm mimin:text-gray-500">
-            Fill your information below to create your account
+            {t("register.description")}
           </p>
         </div>
 
@@ -438,7 +440,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
                 border: `1px solid ${mainColor}`,
               }}
             >
-              Required ({requiredFields.length})
+              {t("register.required_tab", { count: requiredFields.length })}
             </button>
             <button
               type="button"
@@ -450,7 +452,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
                 border: `1px solid ${mainColor}`,
               }}
             >
-              Optional ({optionalFields.length})
+              {t("register.optional_tab", { count: optionalFields.length })}
             </button>
           </div>
         )}
@@ -462,14 +464,14 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
           {registerByPassword && !hasPasswordField && (
             <div className="mimin:flex mimin:flex-col mimin:gap-1">
               <label htmlFor="password" className="mimin:text-sm mimin:font-medium">
-                Password <sup className="mimin:text-destructive">*</sup>
+                {t("auth.password")} <sup className="mimin:text-destructive">*</sup>
               </label>
               <div className="mimin:relative">
                 <input
                   {...register("password")}
                   type={showPassword ? "text" : "password"}
                   id="password"
-                  placeholder="Min 6 characters"
+                  placeholder={t("register.min_password")}
                   className="mimin:border mimin:rounded-md mimin:p-2 mimin:w-full mimin:focus:outline mimin:focus:outline-1"
                   style={{ borderColor: mainColor, outlineColor: mainColor }}
                 />
@@ -494,7 +496,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
           {registerByPassword && (
             <div className="mimin:flex mimin:flex-col mimin:gap-1">
               <label htmlFor="confirmPassword" className="mimin:text-sm mimin:font-medium">
-                Confirm Password <sup className="mimin:text-destructive">*</sup>
+                {t("register.confirm_password")} <sup className="mimin:text-destructive">*</sup>
               </label>
               <div className="mimin:relative">
                 <input
@@ -502,7 +504,7 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
                   type={showConfirmPassword ? "text" : "password"}
                   id="confirmPassword"
                   autoComplete="new-password"
-                  placeholder="Confirm your password"
+                  placeholder={t("register.confirm_placeholder")}
                   className="mimin:border mimin:rounded-md mimin:p-2 mimin:w-full mimin:focus:outline mimin:focus:outline-1"
                   style={{ borderColor: mainColor, outlineColor: mainColor }}
                 />
@@ -533,9 +535,9 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
               style={{ accentColor: mainColor }}
             />
             <label className="mimin:block mimin:text-xs mimin:text-gray-500" htmlFor="acceptTerms">
-              By creating an account, you agree to our{" "}
+              {t("register.agree")}{" "}
               <a href="#" className="mimin:underline" style={{ color: mainColor }}>
-                Terms of Service
+                {t("register.terms")}
               </a>
             </label>
           </div>
@@ -558,17 +560,17 @@ const RegisterSection = ({ onClickSignin }: IProps) => {
               disabled={loading}
             >
               {loading && <LoaderCircle className="mimin:w-4 mimin:h-4 mimin:animate-spin" />}
-              {loading ? "Creating Account..." : "Create Account"}
+              {loading ? t("register.creating") : t("register.title")}
             </button>
             <div className="mimin:text-xs mimin:text-center mimin:text-gray-500 mimin:mt-2">
-              Already have an account?{" "}
+              {t("register.have_account")}{" "}
               <button
                 type="button"
                 onClick={onClickSignin}
                 className="mimin:inline mimin:underline mimin:cursor-pointer"
                 style={{ color: mainColor }}
               >
-                Sign in
+                {t("register.sign_in")}
               </button>
             </div>
           </div>

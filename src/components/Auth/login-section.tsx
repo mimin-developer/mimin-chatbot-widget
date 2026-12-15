@@ -1,6 +1,8 @@
 import { useState, useTransition } from "react";
 import { EyeIcon, EyeOffIcon, LoaderCircle, TriangleAlert } from "lucide-react";
 import { useConfigStore } from "../../hooks/config-store";
+import { useT } from "../../i18n";
+import { setCustomerToken } from "../../utils/session";
 import { API } from "../../services";
 import { isAxiosError } from "axios";
 
@@ -19,6 +21,7 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
   const [loading, setLoading] = useState(false);
   const [saving, startServer] = useTransition();
   const { config } = useConfigStore();
+  const t = useT();
   // Default kedua field aktif (perilaku lama) jika flag tidak diset
   const loginByPhone = config?.theme?.chatWindow?.loginByPhone ?? true;
   const loginByPassword = config?.theme?.chatWindow?.loginByPassword ?? true;
@@ -38,22 +41,22 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
     setErrorMessage(null);
 
     if (loginByPhone && !form.phone.trim()) {
-      setErrorMessage("Phone number is required");
+      setErrorMessage(t("auth.phone_required"));
       return;
     }
 
     if (loginByPhone && !isValidPhone(form.phone)) {
-      setErrorMessage("Please enter a valid phone number");
+      setErrorMessage(t("auth.phone_invalid"));
       return;
     }
 
     if (loginByPassword && !form.password) {
-      setErrorMessage("Password is required");
+      setErrorMessage(t("auth.password_required"));
       return;
     }
 
     if (loginByPassword && form.password.length < 6) {
-      setErrorMessage("Password must be at least 6 characters long");
+      setErrorMessage(t("auth.password_short"));
       return;
     }
 
@@ -74,11 +77,11 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
       .then((res) => {
         // Penolakan business-rule bisa datang dengan status 200 tanpa data/token
         if (!res.data?.data || !res.data?.token) {
-          setErrorMessage(res.data?.message || "Login failed. Please try again.");
+          setErrorMessage(res.data?.message || t("auth.login_failed"));
           return;
         }
         startServer(() => {
-          localStorage.setItem(`mimin-token-${config?.credentials?.username}`, res.data.token);
+          setCustomerToken(config?.credentials?.username, res.data.token);
           const phone = { phone: res.data.data.phone, value: res.data.data.phone };
           onSuccessLogin(res.data.token, phone);
         });
@@ -86,9 +89,9 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
       .catch((error) => {
         if (isAxiosError(error)) {
           const msg = error.response?.data?.message || error.response?.data?.error || error.message;
-          setErrorMessage(typeof msg === 'string' ? msg : 'Login failed');
+          setErrorMessage(typeof msg === 'string' ? msg : t("auth.login_failed"));
         } else {
-          setErrorMessage((error as Error).message || 'An unexpected error occurred');
+          setErrorMessage((error as Error).message || t("auth.unexpected"));
         }
       })
       .finally(() => setLoading(false));
@@ -104,9 +107,9 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
         />
       )}
       <div className="mimin:space-y-2 mimin:mt-4">
-        <h2 className="mimin:text-xl mimin:font-bold">Sign In</h2>
+        <h2 className="mimin:text-xl mimin:font-bold">{t("auth.sign_in")}</h2>
         <p className="mimin:text-gray-500">
-          Fill your information below to sign in to your account
+          {t("auth.sign_in_description")}
         </p>
       </div>
 
@@ -114,7 +117,7 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
         {loginByPhone && (
           <div className="mimin:flex mimin:flex-col mimin:gap-1">
             <label htmlFor="phone" className="mimin:font-medium">
-              Phone Number
+              {t("auth.phone")}
             </label>
             <input
               type="tel"
@@ -123,7 +126,7 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
               value={form.phone}
               onChange={handleChange}
               autoComplete="tel"
-              placeholder="Type phone number... (e.g. 08123456789)"
+              placeholder={t("auth.phone_placeholder")}
               className="mimin:bg-white mimin:rounded-md mimin:p-2 mimin:focus:outline mimin:focus:outline-1"
               style={{
                 border: `1px solid ${config?.theme?.chatWindow?.greating?.color || "#0096A2"}`,
@@ -136,7 +139,7 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
         {loginByPassword && (
           <div className="mimin:flex mimin:flex-col mimin:gap-1">
             <label htmlFor="password" className="mimin:font-medium">
-              Password
+              {t("auth.password")}
             </label>
             <div className="mimin:relative">
               <input
@@ -146,7 +149,7 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
                 value={form.password}
                 onChange={handleChange}
                 autoComplete="current-password"
-                placeholder="Type password..."
+                placeholder={t("auth.password_placeholder")}
                 className="mimin:bg-white mimin:rounded-md mimin:p-2 mimin:w-full mimin:focus:outline mimin:focus:outline-1"
                 style={{
                   border: `1px solid ${config?.theme?.chatWindow?.greating?.color || "#0096A2"}`,
@@ -157,6 +160,7 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
                 type="button"
                 className="mimin:absolute mimin:right-2.5 mimin:top-1/2 mimin:-translate-y-1/2 mimin:cursor-pointer"
                 onClick={() => setShowPassword((e) => !e)}
+                aria-label={showPassword ? t("auth.hide_password") : t("auth.show_password")}
               >
                 {showPassword ? (
                   <EyeIcon className="mimin:w-4 mimin:h-4" />
@@ -187,17 +191,17 @@ const LoginSection = ({ onClickCreateAccount, onSuccessLogin }: IProps) => {
             }}
           >
             {(loading || saving) && <LoaderCircle className="mimin:w-4 mimin:h-4 mimin:animate-spin" />}
-            {(loading || saving) ? "Signing In..." : "Sign In"}
+            {(loading || saving) ? t("auth.signing_in") : t("auth.sign_in")}
           </button>
           {config?.theme?.chatWindow.enableRegister && (
             <div className="mimin:text-sm mimin:text-center mimin:text-gray-500">
-              Dont have an account?{" "}
+              {t("auth.no_account")}{" "}
               <button
                 type="button"
                 onClick={onClickCreateAccount}
                 className="mimin:inline mimin:text-[#0096A2] mimin:underline mimin:cursor-pointer"
               >
-                Create an account
+                {t("auth.create_link")}
               </button>
             </div>
           )}

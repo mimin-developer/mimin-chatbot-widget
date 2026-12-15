@@ -3,6 +3,9 @@ import LoginSection from "./login-section";
 import RegisterSection from "./register-section";
 import { useConfigStore } from "../../hooks/config-store";
 import { cn } from "../../utils";
+import { useT } from "../../i18n";
+import { useHeaderText } from "../../hooks/use-tenant-text";
+import { LanguageSwitcher } from "../ChatWidget/language-switcher";
 
 interface IProps {
   onSuccessLogin: (token: string, phone: { phone: string; value: string }) => void;
@@ -13,12 +16,17 @@ interface IProps {
 function AuthWindow({ onSuccessLogin, token, sessionExpired }: IProps) {
   const [step, setStep] = useState<"landing-section" | "sign-in" | "create-account">("landing-section");
   const { config } = useConfigStore();
+  const t = useT();
+  const header = useHeaderText();
 
   return (
     <div
-      className="mimin:w-full mimin:p-2 mimin:h-full mimin:flex mimin:flex-col mimin:justify-center mimin:items-center"
+      className="mimin:relative mimin:w-full mimin:p-2 mimin:h-full mimin:flex mimin:flex-col mimin:justify-center mimin:items-center"
       style={{ backgroundColor: config?.theme?.chatWindow.greating?.color }}
     >
+      <div className="mimin:absolute mimin:right-2 mimin:top-2 mimin:rounded-full mimin:bg-white">
+        <LanguageSwitcher color="#374151" />
+      </div>
       <div className={cn(
         "mimin:max-w-xl mimin:max-h-[700px] mimin:overflow-y-auto mimin:mx-auto mimin:bg-white mimin:rounded-lg mimin:shadow-lg", 
         ["sign-in", "create-account", "landing-section"].includes(step) ? "mimin:p-4 mimin:sm:p-4" : "mimin:p-4 mimin:sm:p-10"
@@ -26,7 +34,7 @@ function AuthWindow({ onSuccessLogin, token, sessionExpired }: IProps) {
         {sessionExpired && (
           <div className="mimin:w-full mimin:mb-4 mimin:px-3 mimin:py-2 mimin:bg-amber-50 mimin:border mimin:border-amber-200 mimin:rounded-lg mimin:text-center">
             <p className="mimin:text-xs mimin:text-amber-700 mimin:font-medium">
-              Your session has expired. Please sign in again.
+              {t("session_expired")}
             </p>
           </div>
         )}
@@ -40,11 +48,10 @@ function AuthWindow({ onSuccessLogin, token, sessionExpired }: IProps) {
               />
             )}
             <h1 className="mimin:text-[#0096A2] mimin:text-xl mimin:font-bold">
-              Explore the {config?.theme?.chatWindow.header?.title}
+              {t("auth.explore", { name: header.title || t("header.fallback_title") })}
             </h1>
             <p className="mimin:text-gray-500">
-              Sign in and start chatting with your smart AI assistant ready to
-              help anytime, day or night!
+              {t("auth.intro")}
             </p>
             <div className="mimin:flex mimin:flex-col mimin:gap-3 mimin:pt-4">
               <button
@@ -52,10 +59,10 @@ function AuthWindow({ onSuccessLogin, token, sessionExpired }: IProps) {
                 onClick={() => setStep("sign-in")}
                 style={{
                   backgroundColor: config?.theme?.chatWindow.greating?.color,
-                  color: config?.theme?.chatWindow.greating?.title
+                  color: "#ffffff"
                 }}
               >
-                Sign In
+                {t("auth.sign_in")}
               </button>
               {config?.theme?.chatWindow.enableRegister && (
                 <button
@@ -66,7 +73,7 @@ function AuthWindow({ onSuccessLogin, token, sessionExpired }: IProps) {
                     color: config?.theme?.chatWindow.greating?.color
                   }}
                 >
-                  Create Account
+                  {t("auth.create_account")}
                 </button>
               )}
             </div>

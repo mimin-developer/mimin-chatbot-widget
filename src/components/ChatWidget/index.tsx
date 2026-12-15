@@ -22,16 +22,28 @@ import { ConfigErrorCard } from "./config-error-card";
 import { VoiceWidget } from "./voice-widget";
 import type { ReplyMessageInfo } from "./form-send";
 import { motion, AnimatePresence } from "framer-motion";
-import { API, getClientInfo } from "../../services";
+import { API } from "../../services";
 import { AgentVoiceLayout } from "../CallWindow/agent-voice";
 import { io, Socket } from "socket.io-client";
-import { MessageCircle } from "lucide-react";
-import { ENV } from "../../config/environment";
+import { FloatingCloseButton, LauncherButton } from "./launcher";
+import { resolveServerUrls } from "../../utils/server-urls";
+import { resolveVisitorId } from "../../utils/visitor-id";
 import {
   clearCustomerToken,
   getCustomerToken,
   isUnauthorized,
+  restoreCustomer,
 } from "../../utils/session";
+import { useT } from "../../i18n";
+import { radiusFor } from "../../utils/appearance";
+import { isEventStream, quoteDirection, readSocketText } from "../../utils/chat-transport";
+import {
+  playAgentMessageSound,
+  playBotMessageSound,
+  primeNotificationSound,
+} from "../../utils/notification-sound";
+import { readStorage, writeStorage } from "../../utils/safe-storage";
+import { WidgetError } from "./widget-error";
 
 interface ChatWidgetProps {
   config?: ChatbotConfig;
@@ -155,6 +167,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
   const [currentResponseMsg, setCurrentResponseMsg] = useState("");
   const [isChatVisible, setIsChatVisible] = useState(false);
   const [isCallVisible, setIsCallVisible] = useState(false);
+  const [isVoiceCallActive, setIsVoiceCallActive] = useState(false);
+  // Selama ada panggilan, jendela hanya disembunyikan; melepasnya akan memutus panggilan
+  const inCall = isCallVisible || isVoiceCallActive;
   const [isCallToggleLocked, setIsCallToggleLocked] = useState(false);
   const [shouldRenderChat, setShouldRenderChat] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -162,6 +177,11 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
   const [isFirstTime, setIsFirstTime] = useState(true);
   const [sessionActive, setSessionActive] = useState(true);
   const [replyToMessage, setReplyToMessage] = useState<ReplyMessageInfo | null>(null);
+  const [sendFailed, setSendFailed] = useState(false);
+  const [initFailed, setInitFailed] = useState(false);
+  const [initAttempt, setInitAttempt] = useState(0);
+  const t = useT();
+  const soundSetting = config?.theme?.chatWindow?.sound;
 
   const interactions = useInteractionsStore((s) => s.interactions);
   const chatType = useInteractionsStore((s) => s.chatType) ?? "";
@@ -459,6 +479,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
       if (!phoneOrIP) return;
       cancelSendMessage();
       setLoading(true);
+      setSendFailed(false);
 
       tempIdCounterRef.current += 1;
       const baseTempId = `optimistic-${Date.now()}-${tempIdCounterRef.current}`;
@@ -483,9 +504,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
           replyToId && replyToMessage
             ? {
                 id: replyToMessage.id,
-                direction: (replyToMessage.sender === "You"
-                  ? "outgoing"
-                  : "incoming") as "incoming" | "outgoing",
+                direction: quoteDirection(replyToMessage.isUser),
                 text: replyToMessage.text,
                 file: "",
                 file_name: replyToMessage.file_name || "",
@@ -642,16 +661,19 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
             return;
           }
 
-          console.error("Failed to send message");
+          console.error("Failed to send message:", response.status);
+          setSendFailed(true);
           return;
         }
 
-        const reader = response
-          .body!.pipeThrough(new TextDecoderStream())
-          .getReader();
+        // Balasan non-SSE berarti pesan diterima tanpa streaming; isinya datang lewat socket
+        const reader = isEventStream(response.headers.get("content-type"))
+          ? response.body!.pipeThrough(new TextDecoderStream()).getReader()
+          : null;
 
         let buffer = "";
-        while (true) {
+        let replied = false;
+        while (reader) {
           if (abortController.signal.aborted) break;
           const { value, done } = await reader.read();
           if (done) break;
@@ -672,6 +694,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
             const res: IESResponse = JSON.parse(data);
 
             if (res.event === "payload") {
+              replied = true;
               updateAiInteractionByIndex(0, {
                 additional_kwargs: {},
                 content: res.message,
@@ -694,16 +717,16 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
           });
         });
 
+        if (replied && soundSetting?.bot) playBotMessageSound();
+
         setTimeout(() => {
           fetchConversations();
         }, 5_000);
       } catch (err: any) {
         markFailed();
         if (err?.name !== "AbortError") {
-          console.error(
-            "Maaf, terjadi kesalahan sistem. Silakan coba lagi!",
-            err
-          );
+          console.error("Failed to send message:", err);
+          setSendFailed(true);
         }
       } finally {
         setLoading(false);
@@ -717,6 +740,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
       config?.credentials?.username,
       config?.credentials?.websiteId,
       config?.theme?.chatWindow?.enableLogin,
+      soundSetting?.bot,
       sessionActive,
       replyToMessage,
       cancelSendMessage,
@@ -732,18 +756,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
     handleSendMessageRef.current = handleSendMessage;
   }, [handleSendMessage]);
 
+  // Pengunjung anonim dikenali lewat id per-browser, bukan IP: satu IP dipakai banyak orang
   const resolveClientIdentity = useCallback(async () => {
-    try {
-      const { isError, errorMessage, ip } = await getClientInfo();
-      if (isError) {
-        console.warn("Failed to get client IP, using fallback:", errorMessage);
-        return { name: "", value: "127.0.0.1" };
-      }
-      return { name: "", value: ip! };
-    } catch (err) {
-      console.warn("Error getting client IP, using fallback:", err);
-      return { name: "", value: "127.0.0.1" };
-    }
+    return { name: "", value: resolveVisitorId() };
   }, []);
 
   const handleLogout = useCallback(async () => {
@@ -762,17 +777,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
     if (widgetType !== "chatbot") return;
     if (!chatHistoryId && !config?.credentials?.websiteId) return;
 
-    const playNotificationSound = () => {
-      try {
-        const audio = new Audio("/sounds/notification.mp3");
-        audio.volume = 1;
-        audio.play().catch(() => {});
-      } catch {
-      }
-    };
-
-    const socket = io(ENV.NEXT_PUBLIC_API_SOCKET, {
-      path: ENV.NEXT_PUBLIC_API_SOCKET_PATHNAME,
+    const { socketUrl, socketPath } = resolveServerUrls(config?.credentials?.apiUrl);
+    const socket = io(socketUrl, {
+      path: socketPath,
       transports: ["websocket"],
       reconnection: true,
       reconnectionAttempts: 5,
@@ -820,26 +827,17 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
 
     const handleWebsiteMessage = (data: any) => {
       const payload = data.payload || data;
-      const message =
-        payload.text ||
-        (typeof payload.message === "object"
-          ? payload.message?.text
-          : payload.message) ||
-        (typeof payload.message === "string" ? payload.message : "") ||
-        "";
+      const message = readSocketText(payload);
 
       const media = payload.media || payload.message?.media || [];
 
-      if (
-        (message && typeof message === "string") ||
-        (media && media.length > 0)
-      ) {
-        playNotificationSound();
+      if (message || media.length > 0) {
+        if (soundSetting?.agent) playAgentMessageSound();
         // Pesan dari socket = dari agent (outgoing/ai)
         addInteraction({
           human: undefined,
           ai: {
-            content: typeof message === "string" ? message : "",
+            content: message,
             additional_kwargs: payload.additional_kwargs || {},
             example: false,
             media: media,
@@ -849,7 +847,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
           date: new Date(),
           id: data.message_id || payload.message?.id || crypto.randomUUID(),
         });
-        setCurrentResponseMsg(typeof message === "string" ? message : "");
+        setCurrentResponseMsg(message);
       }
 
       setTimeout(() => {
@@ -868,6 +866,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
       socket.disconnect();
     };
   }, [chatHistoryId, config?.credentials?.websiteId, phoneOrIP]);
+
+  // Browser menahan audio sampai ada interaksi pengunjung
+  useEffect(() => primeNotificationSound(), []);
 
   useEffect(() => {
     setConfigStore(config || null);
@@ -891,7 +892,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
 
   useEffect(() => {
     if (config?.theme?.chatWindow?.enableGreating ?? false) {
-      const greeted = localStorage.getItem(
+      const greeted = readStorage(
         `cu-greeting-${config?.credentials?.username}`
       );
       setIsFirstTime(!greeted);
@@ -911,8 +912,8 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
         const token = getCustomerToken(config.credentials?.username);
 
         if (token) {
-          try {
-            const res = await API("fetch", "customer")(
+          phoneOrIPState = await restoreCustomer(() =>
+            API("fetch", "customer")(
               `/v1/customer/get-by-token/${config.credentials?.username}`,
               {
                 method: "GET",
@@ -921,26 +922,14 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
                   "Authorization-Customer": `Bearer ${token}`,
                 },
               }
-            );
+            )
+          );
 
-            if (!res.ok) {
-              if (isUnauthorized(res.status)) {
-                clearCustomerToken(config.credentials?.username);
-              }
-              throw new Error(
-                `Failed to get customer data (status ${res.status})`
-              );
-            }
-
-            const data = await res.json();
-            phoneOrIPState = { name: data.data.name, value: data.data.phone };
+          if (phoneOrIPState) {
             setIsAuthenticated(true);
-          } catch (error) {
-            console.error(
-              `Failed to get customer data for user "${config.credentials?.username}":`,
-              error
-            );
-            throw error;
+          } else {
+            clearCustomerToken(config.credentials?.username);
+            setSessionExpired(true);
           }
         }
       }
@@ -952,8 +941,9 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
       setPhoneOrIP(phoneOrIPState);
     })().catch((error) => {
       console.error("ChatWidget initialization failed:", error);
+      setInitFailed(true);
     });
-  }, [config, configErrors, resolveClientIdentity]);
+  }, [config, configErrors, resolveClientIdentity, initAttempt]);
 
   useEffect(() => {
     if (widgetType !== "chatbot") return;
@@ -968,57 +958,37 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
     }
   }, [widgetType, phoneOrIP?.value, isFirstTime, fetchConversations]);
 
-  const backgroundButtonColor = isChatVisible
-    ? config?.theme?.button?.backgroundColor
-    : config?.theme?.button?.backgroundColor + "80" || "#ffffff";
-
-  const textButtonColor = isChatVisible
-    ? config?.theme?.button?.textColor
-    : config?.theme?.button?.backgroundColor || "#0096a2";
-
   const enableVoice =
     config?.data?.enable_voice ??
     config?.theme?.chatWindow?.isActiveCall ??
     false;
 
+  const radius = radiusFor(config?.theme?.chatWindow?.borderRadius);
+
   return (
     <AnimatePresence>
       <div className="mimin:fixed mimin:bottom-6 mimin:right-6 mimin:z-[9999]">
-        <button
-          id="mimin-widget-btn-trigger"
-          className="mimin:relative mimin:flex mimin:items-center mimin:gap-2.5 mimin:px-4 mimin:py-2 mimin:rounded-full mimin:border mimin:border-[#0096a2] mimin:shadow-md mimin:transition-all mimin:duration-300 mimin:ease-in-out mimin:cursor-pointer"
-          style={{
-            backgroundColor: backgroundButtonColor,
-            color: textButtonColor,
-          }}
+        <LauncherButton
+          open={isChatVisible}
           onClick={handleToggleChatWindow}
-        >
-          {config?.theme?.button?.iconSrc ? (
-            <img
-              src={config.theme.button.iconSrc}
-              alt=" "
-              className="mimin:w-4 mimin:h-auto"
-            />
-          ) : (
-            <MessageCircle className="mimin:w-4 mimin:h-4" />
-          )}
-          <span className="mimin:text-sm mimin:font-bold">
-            {config?.theme?.button?.tooltip || "Ask Mimin"}
-          </span>
-
-          {isCallVisible && !isChatVisible && (
-            <motion.div
-              key="call-badge"
-              initial={{ opacity: 0, scale: 0.8, y: -10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.8, y: -10 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              className="mimin:absolute mimin:-top-3 mimin:right-0 mimin:text-white mimin:px-1.5 mimin:py-0.5 mimin:text-[10px] mimin:rounded-full mimin:bg-red-500 mimin:animate-pulse"
-            >
-              In Call
-            </motion.div>
-          )}
-        </button>
+          backgroundColor={config?.theme?.button?.backgroundColor}
+          textColor={config?.theme?.button?.textColor}
+          iconSrc={config?.theme?.button?.iconSrc}
+          label={config?.theme?.button?.tooltip}
+          badge={
+            inCall && !isChatVisible ? (
+              <motion.div
+                key="call-badge"
+                initial={{ opacity: 0, scale: 0.8, y: -10 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                transition={{ duration: 0.25, ease: "easeOut" }}
+                className="mimin:pointer-events-none mimin:absolute mimin:-top-3 mimin:right-0 mimin:whitespace-nowrap mimin:text-white mimin:px-1.5 mimin:py-0.5 mimin:text-[10px] mimin:rounded-full mimin:bg-red-500 mimin:animate-pulse"
+              >
+                {t("launcher.in_call")}
+              </motion.div>
+            ) : null
+          }
+        />
 
         {shouldRenderChat && (
           <motion.div
@@ -1026,28 +996,47 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
             className="mimin:absolute mimin:bottom-full mimin:mb-4 mimin:right-0"
             initial={{ opacity: 0, y: 20 }}
             animate={
-              isChatVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: -20 }
+              isChatVisible
+                ? { opacity: 1, y: 0, visibility: "visible" }
+                : { opacity: 0, y: -20, transitionEnd: { visibility: "hidden" } }
             }
             transition={{ duration: 0.3, ease: "easeOut" }}
             onAnimationComplete={() => {
-              if (!isChatVisible) {
+              if (!isChatVisible && !inCall) {
                 setShouldRenderChat(false);
               }
             }}
           >
+            <FloatingCloseButton onClick={handleToggleChatWindow} />
             <div
-              className="mimin:relative mimin:flex mimin:flex-col mimin:border mimin:border-gray-200 mimin:rounded-xl mimin:shadow-lg mimin:overflow-hidden"
+              className="mimin:relative mimin:isolate mimin:flex mimin:flex-col mimin:border mimin:border-gray-200 mimin:shadow-lg mimin:overflow-hidden"
               style={{
                 width: config?.theme?.chatWindow?.width || "330px",
                 height: config?.theme?.chatWindow?.height || "600px",
+                maxWidth: "calc(100vw - 48px)",
+                maxHeight: "calc(100dvh - 112px)",
                 backgroundColor:
                   config?.theme?.chatWindow?.body?.backgroundColor || "#ffffff",
+                borderRadius: `${radius.card}rem`,
+                ...({
+                  "--wc-radius": `${radius.card}rem`,
+                  "--wc-radius-inner": `${radius.inner}rem`,
+                  "--wc-radius-tail": `${radius.tail}rem`,
+                } as React.CSSProperties),
               }}
             >
               {configErrors && configErrors.length > 0 ? (
                 <ConfigErrorCard errors={configErrors} />
+              ) : initFailed ? (
+                <WidgetError
+                  onRetry={() => {
+                    setInitFailed(false);
+                    setInitAttempt((n) => n + 1);
+                  }}
+                />
               ) : widgetType === "voice-ai" ? (
                 <VoiceWidget
+                  onCallChange={setIsVoiceCallActive}
                   config={config}
                   voiceName={voiceName}
                   phoneOrIP={phoneOrIP}
@@ -1083,10 +1072,10 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
                     !isFirstTime && (
                       <>
                         <ChatHeader
+                          sessionActive={sessionActive}
                           onToggleCallWindow={
                             enableVoice ? handleToggleCallWindow : undefined
                           }
-                          onToggleChatWindow={handleToggleChatWindow}
                           onLogout={
                             (config?.theme?.chatWindow.enableLogin || false) &&
                             isAuthenticated
@@ -1095,15 +1084,23 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
                           }
                         />
                         <ChatContent
+                          sessionActive={sessionActive}
                           messages={interactions}
                           currentResponseMsg={currentResponseMsg}
                           loading={loading}
                           fetching={fetching}
-                          sessionActive={sessionActive}
                           onRetryMessage={handleRetryMessage}
                           onCancelMessage={cancelPendingMessage}
                           onReplyMessage={setReplyToMessage}
                         />
+                        {sendFailed && (
+                          <p role="alert" className="mimin:flex mimin:items-center mimin:justify-between mimin:gap-2 mimin:bg-red-600 mimin:px-3 mimin:py-1.5 mimin:text-xs mimin:text-white">
+                            {t("send_error")}
+                            <button type="button" aria-label={t("header.close")} className="mimin:cursor-pointer" onClick={() => setSendFailed(false)}>
+                              ×
+                            </button>
+                          </p>
+                        )}
                         <ChatInput
                           onSendMessage={(message, media, replyToId) => {
                             setCurrentResponseMsg("");
@@ -1134,7 +1131,7 @@ export const ChatWidget: React.FC<ChatWidgetProps> = ({
                     (config?.theme?.chatWindow?.enableGreating || false) && (
                       <StartChatSection
                         onClickStartChat={() => {
-                          localStorage.setItem(
+                          writeStorage(
                             `cu-greeting-${config?.credentials?.username}`,
                             "true"
                           );

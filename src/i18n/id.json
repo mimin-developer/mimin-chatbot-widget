@@ -1,0 +1,199 @@
+{
+  "loading": "Menyiapkan percakapan...",
+  "header": {
+    "fallback_title": "Live Chat",
+    "default_assistant": "Asisten Mimin",
+    "default_assistant_description": "Asisten virtual 24/7",
+    "ready": "Siap membantu",
+    "session_ended": "Sesi berakhir",
+    "close": "Tutup chat"
+  },
+  "day": {
+    "today": "Hari ini",
+    "yesterday": "Kemarin"
+  },
+  "empty": {
+    "title": "Mulai percakapan",
+    "description": "Tulis pertanyaanmu di bawah, tim kami akan membalas di sini."
+  },
+  "session_ended": {
+    "title": "Sesi ini sudah berakhir",
+    "description": "Kirim pesan baru untuk memulai percakapan lagi."
+  },
+  "bubble": {
+    "you": "Kamu",
+    "bot": "Bot",
+    "attachment": "Lampiran",
+    "send_failed": "Pesan gagal terkirim",
+    "retry": "Kirim ulang",
+    "cancel_upload": "Batalkan unggahan",
+    "reply": "Balas pesan",
+    "typing": "Sedang mengetik",
+    "uploading": "Mengunggah",
+    "failed": "Gagal terkirim",
+    "pending": "Menunggu",
+    "sent": "Terkirim"
+  },
+  "composer": {
+    "placeholder": "Ketik pertanyaan Anda...",
+    "waiting_option": "Silakan pilih salah satu opsi di atas",
+    "processing_file": "Memproses berkas...",
+    "replying_to": "Membalas {sender}",
+    "footer_default": "Ada yang bisa saya bantu?",
+    "powered_by": "Didukung oleh Mimin",
+    "max_files": "Maksimal {count} berkas sekaligus",
+    "file_too_large": "Berkas \"{name}\" melebihi batas 25 MB",
+    "process_failed": "Berkas gagal diproses",
+    "settings": {
+      "title": "Pengaturan ketik",
+      "close": "Tutup",
+      "enter": "Enter untuk kirim",
+      "enter_description": "Tekan Enter untuk mengirim pesan (Shift+Enter untuk baris baru)",
+      "ctrl_enter": "Ctrl + Enter untuk kirim",
+      "ctrl_enter_description": "Tekan Ctrl+Enter untuk mengirim pesan (Enter untuk baris baru)"
+    },
+    "emoji": {
+      "recent": "Terakhir dipakai",
+      "people": "Wajah & Orang",
+      "nature": "Hewan & Alam",
+      "food": "Makanan & Minuman",
+      "activity": "Aktivitas",
+      "travel": "Perjalanan & Tempat",
+      "objects": "Benda",
+      "symbols": "Simbol",
+      "flags": "Bendera",
+      "no_recent": "Belum ada emoji terakhir",
+      "none_found": "Emoji tidak ditemukan"
+    },
+    "remove_file": "Hapus berkas"
+  },
+  "greeting": {
+    "default_title": "Halo! 👋",
+    "default_description": "Ada yang bisa kami bantu?",
+    "start": "Mulai Percakapan"
+  },
+  "call": {
+    "default_title": "Asisten Suara AI",
+    "default_description": "Siap membantu lewat suara. Tekan tombol di bawah untuk memulai panggilan.",
+    "tap": "Tekan untuk Memulai Panggilan",
+    "offline": "Anda sedang offline",
+    "logout": "Keluar",
+    "title_call": "Mulai panggilan suara"
+  },
+  "not_found": {
+    "title": "Ruang chat tidak ditemukan",
+    "description": "Tautan yang kamu buka sudah tidak berlaku, atau layanan chat ini belum aktif. Coba buka lagi dari situs yang memasangnya.",
+    "owner_title": "Kamu pemilik situs ini?",
+    "owner_description": "Pastikan Website ID pada konfigurasi widget sudah diisi dan tautannya disalin ulang dari menu konfigurasi Omnichannel."
+  },
+  "error": {
+    "title": "Chat belum bisa dibuka",
+    "description": "Sambungan ke layanan chat terputus. Periksa koneksi internetmu, lalu coba lagi.",
+    "retry": "Coba lagi"
+  },
+  "language": {
+    "label": "Bahasa"
+  },
+  "session_expired": "Sesi Anda telah berakhir. Silakan masuk lagi.",
+  "send_error": "Maaf ya, pesanmu belum terkirim. Coba kirim lagi, ya!",
+  "page_title": {
+    "chatbot": "Obrolan",
+    "voice": "Asisten Suara"
+  },
+  "auth": {
+    "explore": "Jelajahi {name}",
+    "intro": "Masuk dan mulai mengobrol dengan asisten AI pintar yang siap membantu kapan saja, siang atau malam!",
+    "sign_in": "Masuk",
+    "create_account": "Buat Akun",
+    "sign_in_description": "Isi data di bawah untuk masuk ke akun Anda",
+    "phone": "Nomor Telepon",
+    "phone_placeholder": "Ketik nomor telepon... (mis. 08123456789)",
+    "password": "Kata Sandi",
+    "password_placeholder": "Ketik kata sandi...",
+    "show_password": "Tampilkan kata sandi",
+    "hide_password": "Sembunyikan kata sandi",
+    "phone_required": "Nomor telepon wajib diisi",
+    "phone_invalid": "Masukkan nomor telepon yang valid",
+    "password_required": "Kata sandi wajib diisi",
+    "password_short": "Kata sandi minimal 6 karakter",
+    "login_failed": "Gagal masuk. Silakan coba lagi.",
+    "unexpected": "Terjadi kesalahan tak terduga",
+    "signing_in": "Sedang masuk...",
+    "no_account": "Belum punya akun?",
+    "create_link": "Buat akun"
+  },
+  "register": {
+    "title": "Buat Akun",
+    "description": "Isi data di bawah untuk membuat akun",
+    "loading": "Memuat formulir pendaftaran...",
+    "load_failed": "Gagal memuat kolom pendaftaran",
+    "failed": "Pendaftaran gagal",
+    "required_tab": "Wajib ({count})",
+    "optional_tab": "Opsional ({count})",
+    "yes": "Ya",
+    "no": "Tidak",
+    "enter": "Isi {field}",
+    "min_password": "Minimal 6 karakter",
+    "confirm_password": "Konfirmasi Kata Sandi",
+    "confirm_placeholder": "Ulangi kata sandi",
+    "confirm_required": "Konfirmasi kata sandi wajib diisi",
+    "mismatch": "Kata sandi tidak sama",
+    "agree": "Dengan membuat akun, Anda menyetujui",
+    "terms": "Ketentuan Layanan",
+    "terms_required": "Anda harus menyetujui syarat dan ketentuan",
+    "creating": "Membuat akun...",
+    "have_account": "Sudah punya akun?",
+    "sign_in": "Masuk",
+    "field_required": "{field} wajib diisi",
+    "field_email": "Alamat email tidak valid",
+    "field_number": "{field} harus berupa angka",
+    "field_date": "Tanggal tidak valid",
+    "field_object": "{field} harus berupa JSON yang valid",
+    "field_phone": "Nomor telepon tidak valid"
+  },
+  "launcher": {
+    "default_label": "Tanya Mimin",
+    "in_call": "Dalam Panggilan"
+  },
+  "media": {
+    "open": "Buka",
+    "file": "Berkas",
+    "image": "Gambar",
+    "close": "Tutup",
+    "play": "Putar",
+    "pause": "Jeda",
+    "download": "Unduh",
+    "mute": "Bisukan",
+    "unmute": "Bunyikan",
+    "fullscreen": "Layar penuh",
+    "load_failed": "Media gagal dimuat"
+  },
+  "config_error": {
+    "title": "Konfigurasi widget bermasalah",
+    "hint": "Lihat console browser untuk rinciannya."
+  },
+  "composer_extra": {
+    "send": "Kirim",
+    "stop": "Hentikan",
+    "attach": "Lampirkan berkas",
+    "emoji": "Emoji",
+    "bold": "Tebal",
+    "italic": "Miring",
+    "code": "Kode"
+  },
+  "call_screen": {
+    "connecting": "Menghubungkan...",
+    "listening": "Mendengarkan...",
+    "processing": "Memproses...",
+    "speaking": "Berbicara...",
+    "mute": "Bisukan",
+    "unmute": "Bunyikan",
+    "end": "Akhiri panggilan",
+    "close": "Tutup",
+    "download_recording": "Unduh rekaman",
+    "idle": "Siap",
+    "call_failed": "Panggilan gagal",
+    "connect_failed": "Gagal terhubung. Silakan tutup dan coba lagi.",
+    "start_failed": "Gagal memulai panggilan. Silakan tutup dan coba lagi."
+  }
+}

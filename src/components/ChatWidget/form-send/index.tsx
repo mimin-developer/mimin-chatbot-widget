@@ -26,6 +26,8 @@ import { useConfigStore } from "../../../hooks/config-store";
 import EmojiPicker from "./emoji-picker";
 import FormSettingModal from "./form-setting-modal";
 import { useFormSettingStore } from "../../../hooks/use-form-setting-store";
+import { useT } from "../../../i18n";
+import { shouldShowCounter } from "../../../utils/composer";
 
 const MAX_CHARS = 1024;
 const MAX_FILES = 10;
@@ -43,6 +45,8 @@ export interface ReplyMessageInfo {
   id: string;
   text: string;
   sender: string;
+  /** Kutipan atas pesan pengunjung sendiri; label `sender` ikut bahasa jadi tidak bisa dipakai. */
+  isUser: boolean;
   file_name?: string;
 }
 
@@ -117,6 +121,7 @@ function FormSend({
   onCancelReply,
 }: FormSendProps) {
   const { config } = useConfigStore();
+  const t = useT();
   const [message, setMessage] = useState("");
   const [selectedMedia, setSelectedMedia] = useState<SelectedFileItem[]>([]);
   const [activeFormats, setActiveFormats] = useState<{
@@ -232,7 +237,7 @@ function FormSend({
     const fileArray = Array.from(files);
 
     if (selectedMedia.length + fileArray.length > MAX_FILES) {
-      showMediaError(`Maximum ${MAX_FILES} files allowed`);
+      showMediaError(t("composer.max_files", { count: MAX_FILES }));
       if (fileInputRef.current) fileInputRef.current.value = "";
       return;
     }
@@ -240,7 +245,7 @@ function FormSend({
     const validFiles: File[] = [];
     for (const file of fileArray) {
       if (file.size > MAX_FILE_SIZE) {
-        showMediaError(`File "${file.name}" exceeds the 25 MB limit`);
+        showMediaError(t("composer.file_too_large", { name: file.name }));
         continue;
       }
       validFiles.push(file);
@@ -251,7 +256,7 @@ function FormSend({
       const converted = await Promise.all(validFiles.map(convertFileToBase64));
       setSelectedMedia((prev) => [...prev, ...converted]);
     } catch {
-      showMediaError("Failed to process files");
+      showMediaError(t("composer.process_failed"));
     } finally {
       setProcessingMedia(false);
     }
@@ -297,12 +302,12 @@ function FormSend({
       e.preventDefault();
       if (pastedFiles.length > 0) {
         if (selectedMedia.length + pastedFiles.length > MAX_FILES) {
-          showMediaError(`Maximum ${MAX_FILES} files allowed`);
+          showMediaError(t("composer.max_files", { count: MAX_FILES }));
           return;
         }
         const oversized = pastedFiles.filter((f) => f.size > MAX_FILE_SIZE);
         if (oversized.length > 0) {
-          showMediaError(`File "${oversized[0].name}" exceeds the 25 MB limit`);
+          showMediaError(t("composer.file_too_large", { name: oversized[0].name }));
           return;
         }
         setProcessingMedia(true);
@@ -310,7 +315,7 @@ function FormSend({
           .then((converted) => {
             setSelectedMedia((prev) => [...prev, ...converted]);
           })
-          .catch(() => showMediaError("Failed to process pasted files"))
+          .catch(() => showMediaError(t("composer.process_failed")))
           .finally(() => setProcessingMedia(false));
       }
     }
@@ -442,7 +447,7 @@ function FormSend({
           <div className="mimin:flex mimin:items-center mimin:gap-2">
             <LoaderCircle className="mimin:w-5 mimin:h-5 mimin:animate-spin mimin:text-gray-500" />
             <span className="mimin:text-sm mimin:text-gray-500">
-              Processing...
+              {t("composer.processing_file")}
             </span>
           </div>
         </div>
@@ -511,7 +516,7 @@ function FormSend({
                 className="mimin:flex mimin:h-5 mimin:w-5 mimin:shrink-0 mimin:items-center mimin:justify-center mimin:rounded-full mimin:hover:bg-black/10 mimin:cursor-pointer"
                 style={{ color: configColors?.backgroundColor || "#666" }}
                 onClick={() => removeFile(file.id)}
-                aria-label="Remove file"
+                aria-label={t("composer.remove_file")}
               >
                 <X className="mimin:w-4 mimin:h-4" aria-hidden="true" />
               </button>
@@ -534,7 +539,7 @@ function FormSend({
           }}
           disabled={disabled || loading}
           onClick={() => toggleFormat("bold")}
-          title="Bold (Ctrl+B)"
+          title={`${t("composer_extra.bold")} (Ctrl+B)`}
         >
           <Bold className="mimin:w-3.5 mimin:h-3.5" color={footerTextColor} />
         </button>
@@ -549,7 +554,7 @@ function FormSend({
           }}
           disabled={disabled || loading}
           onClick={() => toggleFormat("italic")}
-          title="Italic (Ctrl+I)"
+          title={`${t("composer_extra.italic")} (Ctrl+I)`}
         >
           <Italic className="mimin:w-3.5 mimin:h-3.5" color={footerTextColor} />
         </button>
@@ -564,7 +569,7 @@ function FormSend({
           }}
           disabled={disabled || loading}
           onClick={() => toggleFormat("monospace")}
-          title="Code (Ctrl+M)"
+          title={`${t("composer_extra.code")} (Ctrl+M)`}
         >
           <Code className="mimin:w-3.5 mimin:h-3.5" color={footerTextColor} />
         </button>
@@ -580,7 +585,7 @@ function FormSend({
           }}
           disabled={disabled || loading}
           onClick={() => setIsEmojiPickerOpen(!isEmojiPickerOpen)}
-          title="Emoji (Ctrl+E)"
+          title={`${t("composer_extra.emoji")} (Ctrl+E)`}
         >
           <SmilePlus
             className="mimin:w-3.5 mimin:h-3.5"
@@ -607,7 +612,7 @@ function FormSend({
               )}
               disabled={disabled || loading || selectedMedia.length >= MAX_FILES}
               onClick={() => fileInputRef.current?.click()}
-              title="Attach files"
+              title={t("composer_extra.attach")}
             >
               <Paperclip
                 className="mimin:w-3.5 mimin:h-3.5"
@@ -630,7 +635,7 @@ function FormSend({
           <div className="mimin:flex mimin:flex-col mimin:gap-0.5 mimin:min-w-0 mimin:flex-1">
             <span className="mimin:font-semibold mimin:flex mimin:items-center mimin:gap-1.5 mimin:text-[10px] mimin:tracking-wide mimin:uppercase mimin:opacity-75">
               <CornerUpLeft className="mimin:h-3 mimin:w-3" />
-              Replying to {replyToMessage.sender}
+              {t("composer.replying_to", { name: replyToMessage.sender })}
             </span>
             {replyToMessage.text && (
               <span className="mimin:truncate mimin:opacity-90 mimin:italic mimin:text-[11px] mimin:leading-snug">
@@ -665,10 +670,7 @@ function FormSend({
           />
           <textarea
             ref={textareaRef}
-            placeholder={
-              config?.theme?.chatWindow?.textInput?.placeholder ||
-              "Ketik pertanyaan Anda..."
-            }
+            placeholder={t("composer.placeholder")}
             className="mimin:w-full mimin:bg-white mimin:text-black mimin:rounded-lg mimin:resize-none mimin:min-h-[40px] mimin:max-h-[150px] mimin:overflow-y-auto mimin:text-sm mimin:pr-12 mimin:p-2 mimin:border mimin:focus:outline mimin:focus:outline-[#ffa100]"
             style={{
               borderColor:
@@ -681,14 +683,17 @@ function FormSend({
             disabled={disabled || loading}
             rows={1}
           />
-          <div className="mimin:absolute mimin:bottom-2 mimin:right-3">
-            <span className="mimin:text-[10px] mimin:text-gray-400">
-              {message.length}/{MAX_CHARS}
-            </span>
-          </div>
+          {shouldShowCounter(message.length, MAX_CHARS) && (
+            <div className="mimin:absolute mimin:bottom-2 mimin:right-3">
+              <span className="mimin:text-[10px] mimin:text-gray-400">
+                {message.length}/{MAX_CHARS}
+              </span>
+            </div>
+          )}
         </div>
         <button
           type="submit"
+          aria-label={loading ? t("composer_extra.stop") : t("composer_extra.send")}
           className={cn(
             "mimin:w-9 mimin:h-9 mimin:flex mimin:items-center mimin:justify-center mimin:p-2 mimin:rounded-full mimin:shrink-0 mimin:cursor-pointer",
             (disabled || (!canSend && !loading)) &&

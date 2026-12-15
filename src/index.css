@@ -1,4 +1,10 @@
-@import "tailwindcss" prefix(mimin);
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) prefix(mimin);
+@import "./preflight-scoped.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities) prefix(mimin);
+
+/* Script lama memuat CSS terbaru, jadi class yang dipakai bundle 1.0.18 tetap dibuat */
+@source "../legacy/chat-widget-1.0.18.js";
 
 /* Custom theme colors for the chatbot widget */
 @theme {

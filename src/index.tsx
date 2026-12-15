@@ -2,9 +2,13 @@ import ReactDOM from "react-dom/client";
 import type { ChatbotConfig, Credentials } from "./types";
 import { ChatWidget } from "./components/ChatWidget";
 import "./index.css";
+import { InitErrorLauncher } from "./components/ChatWidget/widget-error";
 import { injectStyle } from "./utils/styleInjector";
-import { ENV } from "./config/environment";
+import { resolveServerUrls } from "./utils/server-urls";
+import { pickVoiceAgent, type VoiceProvider } from "./utils/voice-provider";
+import { fetchWebsiteCredential } from "./services/widget-credential";
 import {
+  keepRequiredLogin,
   mapTemplateDataToTheme,
   mapAccountWidgetThemeToTheme,
   type AccountWidgetTheme,
@@ -86,7 +90,7 @@ const Chatbot: ChatbotInterface = {
       //   - api-credential is fetched ONLY by the agent's data_id
       //     (= api_credential_id), never by credentials.websiteId
       //   - signature + account/get-widget provide the theme fallback
-      const customerBase = `${(credentials.apiUrl || ENV.NEXT_PUBLIC_CUSTOMER_API).replace(/\/+$/, "")}/api`;
+      const customerBase = `${resolveServerUrls(credentials.apiUrl).api}/api`;
 
       const getJson = async (path: string, silent = false): Promise<any | null> => {
         try {
@@ -109,6 +113,16 @@ const Chatbot: ChatbotInterface = {
           return null;
         }
       };
+
+      // Sumber utama, sama dengan halaman publik dashboard: kredensial website. Diminta
+      // lebih awal supaya tidak menambah waktu muat di atas panggilan lain.
+      const websiteSettingRequest = credentials.websiteId
+        ? fetchWebsiteCredential({
+            apiBase: resolveServerUrls(credentials.apiUrl).api,
+            apiKey,
+            websiteId: credentials.websiteId,
+          })
+        : Promise.resolve(null);
 
       // Dashboard logic (voice-ui explicitAgentVoice / chatbot-ui `if (!theme && hasAgent())`):
       // agent detail -> channel.find(data_type === "website").data_id[0] = api_credential_id
@@ -160,7 +174,10 @@ const Chatbot: ChatbotInterface = {
       }
 
       // signature + configurationTheme from account/get-widget
-      const signatureRes = await fetch(
+      let signatureRes: Response;
+      let signature: string;
+      try {
+        signatureRes = await fetch(
         `${customerBase}/v1/chatbotdata/create-signature/${encodeURIComponent(username)}`,
         {
           method: "POST",
@@ -169,9 +186,22 @@ const Chatbot: ChatbotInterface = {
             "Content-Type": "application/json",
           },
         }
-      );
-
-      const { signature }: { signature: string } = await signatureRes.json();
+        );
+        ({ signature } = await signatureRes.json());
+      } catch (error) {
+        // Gangguan jaringan: beri pengunjung tombol coba lagi, bukan widget yang hilang
+        console.error("[mimin-widget] create-signature error:", error);
+        const root = ReactDOM.createRoot(container);
+        root.render(
+          <InitErrorLauncher
+            onRetry={() => {
+              root.unmount();
+              Chatbot.init(config);
+            }}
+          />
+        );
+        return;
+      }
       if (!signature) {
         renderErrors(["Failed to get signature from create-signature"]);
         return;
@@ -193,7 +223,7 @@ const Chatbot: ChatbotInterface = {
         configurationTheme = defaultThemeRes?.data ?? null;
       }
 
-      // theme: credential template_data first, configurationTheme fallback
+      // theme: kredensial website, lalu kredensial agent, lalu pengaturan akun
       let theme: ChatbotConfig["theme"];
       if (templateData) {
         configurationTheme = {
@@ -203,7 +233,20 @@ const Chatbot: ChatbotInterface = {
         theme = mapTemplateDataToTheme(templateData);
       } else if (configurationTheme) {
         theme = mapAccountWidgetThemeToTheme(configurationTheme);
-      } else {
+      }
+
+      const websiteSetting = await websiteSettingRequest;
+      if (websiteSetting) {
+        const websiteTheme = mapTemplateDataToTheme(websiteSetting);
+        theme = theme ? keepRequiredLogin(websiteTheme, theme) : websiteTheme;
+        templateData = websiteSetting;
+        configurationTheme = {
+          ...(configurationTheme || {}),
+          enable_voice: websiteSetting.widget_enable_voice,
+        };
+      }
+
+      if (!theme || !configurationTheme) {
         renderErrors([
           dataId
             ? `Widget configuration not found for api-credential "${dataId}" — create/select an api-credential in the dashboard`
@@ -212,7 +255,14 @@ const Chatbot: ChatbotInterface = {
         return;
       }
 
-      // voice agent + voiceName (gated by enable_voice, like chatbot-ui)
+      // Ukuran custom dari script embed tidak ada di pengaturan remote
+      const { width, height } = config.theme?.chatWindow ?? {};
+      theme = {
+        ...theme,
+        chatWindow: { ...theme.chatWindow, ...(width && { width }), ...(height && { height }) },
+      };
+
+      // voice agent + voiceName: di mode voice-ai selalu dibaca, di chatbot hanya bila voice aktif
       const voiceAgentId =
         credentials.voiceAgentId ||
         templateData?.widget_voice_ai_agent_id ||
@@ -226,12 +276,22 @@ const Chatbot: ChatbotInterface = {
       }
 
       let voiceName: string | undefined;
-      if (voiceAgentId && configurationTheme.enable_voice === true) {
+      if (voiceAgentId && (widgetType === "voice-ai" || configurationTheme.enable_voice === true)) {
         const voiceAgentData =
           agentData && (agentData._id === voiceAgentId || agentData.id === voiceAgentId)
             ? agentData
             : await getAgentDetail(voiceAgentId);
         voiceName = voiceAgentData?.voice_ai_setting?.chatbot_voice_name;
+      }
+
+      // Seperti `/voice-ui`: daftar agen menentukan apakah panggilan memakai ElevenLabs
+      let voiceProvider: VoiceProvider = "openai";
+      if (widgetType === "voice-ai") {
+        const settingRes = await getJson(
+          `/v1/setting/get/${encodeURIComponent(username)}?chatbot_agent=${encodeURIComponent(credentials.chatbotAgentId || voiceAgentId!)}`,
+          true
+        );
+        voiceProvider = pickVoiceAgent(settingRes?.data);
       }
 
       const finalConfig: ChatbotConfig = {
@@ -245,6 +305,7 @@ const Chatbot: ChatbotInterface = {
         data: {
           ...config.data,
           enable_voice: configurationTheme.enable_voice ?? false,
+          voice_provider: voiceProvider,
         },
       };
 

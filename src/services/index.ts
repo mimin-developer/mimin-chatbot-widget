@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance } from "axios";
 import { ENV } from "../config/environment";
+import { resolveServerUrls } from "../utils/server-urls";
 import type { RealtimeSession, VoiceProvider } from "../types";
 
 import { useConfigStore } from "../hooks/config-store";
@@ -13,7 +14,7 @@ export function API(
   typeAPI: typeAPIURL
 ) {
   const config = useConfigStore.getState().config;
-  const customerAPI = config?.credentials?.apiUrl || ENV.NEXT_PUBLIC_CUSTOMER_API;
+  const customerAPI = resolveServerUrls(config?.credentials?.apiUrl).api;
   const openaiAPI = ENV.NEXT_PUBLIC_OPENAI_URL;
 
   const version = typeAPI === 'openai' ? 'v1' : 'api';
@@ -87,26 +88,4 @@ export const createRealtimeSession = async ({
         ? ("gemini" as VoiceProvider)
         : ("openai" as VoiceProvider),
   };
-};
-
-export const getClientInfo = async () => {
-  try {
-    const cacheKey = "mimin-cached-ip";
-    let ip = localStorage.getItem(cacheKey);
-
-    if (!ip) {
-      const ipRes = await fetch("https://api.ipify.org?format=json");
-      const ipData = await ipRes.json();
-      ip = ipData.ip;
-      if (ip) {
-        localStorage.setItem(cacheKey, ip);
-      }
-    }
-
-    const userAgent = navigator.userAgent;
-
-    return { ip, userAgent, isError: false };
-  } catch (error) {
-    return { isError: true, errorMessage: (error as Error).message };
-  }
 };

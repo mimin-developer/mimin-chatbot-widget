@@ -1,24 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Settings2, X } from "lucide-react";
 import { cn } from "../../../utils";
 import { useConfigStore } from "../../../hooks/config-store";
+import { useT } from "../../../i18n";
 import { useFormSettingStore } from "../../../hooks/use-form-setting-store";
 
-const FORM_SETTINGS: {
-  id: string;
-  label: string;
-  description: string;
-}[] = [
-  {
-    id: "shortcut-enter",
-    label: "Enter to send",
-    description: "Press Enter to send message (Shift+Enter for new line)",
-  },
-  {
-    id: "shortcut-ctrl-enter",
-    label: "Ctrl + Enter to send",
-    description: "Press Ctrl+Enter to send message (Enter for new line)",
-  },
+const FORM_SETTINGS = [
+  { id: "shortcut-enter", key: "enter" },
+  { id: "shortcut-ctrl-enter", key: "ctrl_enter" },
 ];
 
 const FormSettingModal = ({ disabled }: { disabled: boolean }) => {
@@ -27,7 +16,7 @@ const FormSettingModal = ({ disabled }: { disabled: boolean }) => {
   const { getSetting, setSetting } = useFormSettingStore();
   const { config } = useConfigStore();
 
-  const formSettings = useMemo(() => FORM_SETTINGS, []);
+  const t = useT();
 
   useEffect(() => {
     if (!open) return;
@@ -45,7 +34,8 @@ const FormSettingModal = ({ disabled }: { disabled: boolean }) => {
     <div className="mimin:relative" ref={containerRef}>
       <button
         type="button"
-        title="Form Settings"
+        title={t("composer.settings.title")}
+        aria-label={t("composer.settings.title")}
         className={cn(
           "mimin:w-7 mimin:h-7 mimin:rounded-full mimin:transition-colors mimin:flex mimin:items-center mimin:justify-center mimin:cursor-pointer",
           disabled && "mimin:opacity-50"
@@ -71,7 +61,7 @@ const FormSettingModal = ({ disabled }: { disabled: boolean }) => {
         <div className="mimin:absolute mimin:bottom-9 mimin:left-0 mimin:mb-2 mimin:min-w-[18rem] mimin:max-w-xs mimin:bg-white mimin:border mimin:border-gray-200 mimin:rounded-lg mimin:shadow-lg mimin:p-3 mimin:z-50">
           <div className="mimin:flex mimin:items-center mimin:justify-between mimin:mb-3">
             <h3 className="mimin:text-sm mimin:font-medium mimin:text-gray-700">
-              Form Settings
+              {t("composer.settings.title")}
             </h3>
             <button
               type="button"
@@ -82,17 +72,17 @@ const FormSettingModal = ({ disabled }: { disabled: boolean }) => {
             </button>
           </div>
           <ul className="mimin:grid mimin:grid-cols-1 mimin:gap-2">
-            {formSettings.map((setting) => (
+            {FORM_SETTINGS.map((setting) => (
               <li
                 className="mimin:grid mimin:grid-cols-4 mimin:gap-2 mimin:pb-0.5"
                 key={setting.id}
               >
                 <div className="mimin:flex mimin:flex-col mimin:gap-px mimin:col-span-3 mimin:justify-center">
                   <p className="mimin:font-medium mimin:text-xs mimin:text-gray-700">
-                    {setting.label}
+                    {t(`composer.settings.${setting.key}`)}
                   </p>
                   <p className="mimin:text-[10px] mimin:text-gray-500">
-                    {setting.description}
+                    {t(`composer.settings.${setting.key}_description`)}
                   </p>
                 </div>
                 <div className="mimin:flex mimin:flex-col mimin:justify-center mimin:items-end">
